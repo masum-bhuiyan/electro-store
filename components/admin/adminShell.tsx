@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export type NavItem = { label: string; href: string };
 export type NavGroup = { title: string; items: NavItem[] };
@@ -51,6 +51,46 @@ export default function AdminShell({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
+    // ফোনে টেবিল কার্ড হলে প্রতিটা ঘরের লেবেল টেবিলের মাথা থেকে নেওয়া
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = mainRef.current;
+    if (!root) return;
+
+    function labelTables() {
+      root!.querySelectorAll<HTMLTableElement>("table").forEach((table) => {
+        if (table.hasAttribute("data-no-cards")) return;
+        const heads = Array.from(table.querySelectorAll("thead th")).map((th) =>
+          (th.textContent ?? "").trim()
+        );
+        if (heads.length === 0) return;
+        table.classList.add("m-cards");
+        table.querySelectorAll("tr").forEach((tr) => {
+          if (tr.parentElement?.tagName === "THEAD") return;
+          Array.from(tr.children).forEach((cell, i) => {
+            if (cell.tagName !== "TD") return;
+            const text = heads[i] ?? "";
+            if (cell.getAttribute("data-label") !== text) {
+              cell.setAttribute("data-label", text);
+            }
+          });
+        });
+      });
+    }
+
+    labelTables();
+    let raf = 0;
+    // লাইভ সার্চে তালিকা বদলালে আবার লেবেল বসে
+    const obs = new MutationObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(labelTables);
+    });
+    obs.observe(root, { childList: true, subtree: true });
+    return () => {
+      obs.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, []);
 
   function toggle(title: string) {
     setOpenMap((prev) => ({ ...prev, [title]: !prev[title] }));
@@ -182,7 +222,10 @@ export default function AdminShell({
           </div>
         </header>
 
-        <main className="admin-main mx-auto max-w-6xl px-4 py-5 lg:px-8 lg:py-5">
+              <main
+          ref={mainRef}
+          className="admin-main mx-auto max-w-6xl px-4 py-5 lg:px-8 lg:py-5"
+        >
           {children}
         </main>
       </div>

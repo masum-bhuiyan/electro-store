@@ -622,7 +622,7 @@ export default function ProductForm({
         <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{formError}</p>
       )}
 
-      <div className="flex flex-wrap items-center gap-4">
+             <div className="sticky bottom-0 z-20 -mx-4 -mb-5 flex flex-wrap items-center gap-4 border-t border-gray-200 bg-white px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:-mx-8 lg:-mb-5 lg:px-8">
         <button
           type="submit"
           disabled={saving}

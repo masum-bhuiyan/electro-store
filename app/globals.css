@@ -121,3 +121,79 @@ input:focus-visible {
     white-space: nowrap;
   }
 }
+/* ফর্ম পেজের চেহারা */
+.admin-main form h2 {
+  color: #0f3557;
+  border-left: 4px solid #038cd4;
+  padding-left: 10px;
+}
+
+.admin-main form label > span.font-medium {
+  color: #0f3557;
+}
+
+.admin-main form .bg-gray-50.border-gray-200 {
+  background: #f4f9fd;
+  border-color: #cfe3f3;
+  border-left: 4px solid #038cd4;
+}
+
+.admin-main input[type="checkbox"] {
+  accent-color: #038cd4;
+  width: 18px;
+  height: 18px;
+}
+
+.admin-main form.space-y-4.rounded-lg {
+  max-width: 42rem;
+}
+/* ফোনে টেবিল কার্ড হয়ে যায় */
+@media (max-width: 767px) {
+  .admin-main table.m-cards {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .admin-main table.m-cards thead {
+    display: none;
+  }
+  .admin-main table.m-cards tbody,
+  .admin-main table.m-cards tfoot {
+    display: block;
+  }
+  .admin-main table.m-cards tr {
+    display: block;
+    background: #ffffff !important;
+    border: 1px solid #e3e9f0;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    padding: 6px 14px;
+    box-shadow: 0 1px 3px rgba(15, 53, 87, 0.08);
+  }
+  .admin-main table.m-cards td {
+    display: block;
+    padding: 7px 0 !important;
+    border: 0;
+    border-bottom: 1px dashed #e3e9f0;
+    text-align: left !important;
+    white-space: normal;
+    font-size: 15px;
+  }
+  .admin-main table.m-cards td:last-child {
+    border-bottom: 0;
+  }
+  .admin-main table.m-cards td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: #5b6b7d;
+    margin-bottom: 1px;
+  }
+  .admin-main table.m-cards td[data-label=""]::before,
+  .admin-main table.m-cards td[colspan]::before {
+    display: none;
+  }
+  .admin-main table.m-cards td[colspan] {
+    text-align: center !important;
+  }
+}
