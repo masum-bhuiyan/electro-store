@@ -83,3 +83,41 @@ input:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(3, 140, 212, 0.15);
 }
+@media print {
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .keep-together {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+/* ফোনের জন্য: বড় ঘর ও বাটন */
+@media (max-width: 767px) {
+  .admin-main h1 {
+    font-size: 1.35rem;
+  }
+  .admin-main input:not([type="checkbox"]):not([type="radio"]),
+  .admin-main select,
+  .admin-main textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .admin-main button {
+    min-height: 44px;
+  }
+  .admin-main a[class*="rounded-md"][class*="px-"] {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .admin-main td,
+  .admin-main th {
+    white-space: nowrap;
+  }
+}

@@ -11,7 +11,7 @@ import {
   createSaleAction,
   saveDraftAction,
   updateDraftAction,
-    editSaleAction,
+  editSaleAction,
   lookupSaleCustomerAction,
   searchSaleCustomersAction,
 } from "@/app/(admin)/admin/(panel)/sales/actions";
@@ -25,13 +25,16 @@ import {
 import type { SaleCustomerRow, SaleVariantRow } from "@/modules/sales/search";
 
 const inputClass =
-  "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none";
+  "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none";
+
+const cardClass =
+  "rounded-xl border border-gray-200 bg-white p-5";
 
 type Line = SaleVariantRow & { quantity: string; unitPrice: string };
 // ড্রাফট এডিটের সময় পেজ থেকে আসা শুরুর তথ্য
 export type PosDraftInit = {
   id: string;
-    // draft = ড্রাফট এডিট, sale = কনফার্ম হওয়া বিক্রয়ের সংশোধন
+  // draft = ড্রাফট এডিট, sale = কনফার্ম হওয়া বিক্রয়ের সংশোধন
   kind: "draft" | "sale";
   saleNumber: string;
   customer: SaleCustomerRow | null;
@@ -58,6 +61,7 @@ function round2(n: number): number {
 function taka(n: number): string {
   return `৳${round2(n).toLocaleString("en-US")}`;
 }
+
 function nowText(): string {
   return new Date().toLocaleString("en-GB", {
     day: "2-digit",
@@ -89,12 +93,14 @@ export default function PosForm({
   const scanRef = useRef<HTMLInputElement>(null);
 
   // ক্রেতা
-    const [customer, setCustomer] = useState<SaleCustomerRow | null>(
+  const [customer, setCustomer] = useState<SaleCustomerRow | null>(
     draft?.customer ?? initialCustomer ?? null
   );
   const [custName, setCustName] = useState(draft?.looseName ?? "");
   const [custPhone, setCustPhone] = useState("");
- const [custType, setCustType] = useState<CustomerTypeKey>(draft?.customerType ?? "RETAIL");
+  const [custType, setCustType] = useState<CustomerTypeKey>(
+    draft?.customerType ?? "RETAIL"
+  );
   const [nameResults, setNameResults] = useState<SaleCustomerRow[]>([]);
   const [phoneNotFound, setPhoneNotFound] = useState(false);
 
@@ -105,15 +111,17 @@ export default function PosForm({
   const [lossIds, setLossIds] = useState<string[]>([]);
 
   // পেমেন্ট
-  const [paid, setPaid] = useState<string | null>(draft ? String(draft.paid) : null); // null = পুরো টাকা
-  const [extraDiscount, setExtraDiscount] = useState(draft?.extraDiscount ?? 0); // বিল বন্ধ করার ছাড়
+  const [paid, setPaid] = useState<string | null>(
+    draft ? String(draft.paid) : null
+  ); // null = পুরো টাকা
+  const [extraDiscount, setExtraDiscount] = useState(draft?.extraDiscount ?? 0);
   const [payMethod, setPayMethod] = useState(draft?.payMethod ?? "CASH");
   const [note, setNote] = useState(draft?.note ?? "");
-    const [reason, setReason] = useState(""); // সংশোধনের কারণ (ঐচ্ছিক)
+  const [reason, setReason] = useState(""); // সংশোধনের কারণ (ঐচ্ছিক)
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-    // ধাপ: form = ফর্ম, preview = মেমো রিভিউ, done = কনফার্ম হয়ে গেছে
+  // ধাপ: form = ফর্ম, preview = মেমো রিভিউ, done = কনফার্ম হয়ে গেছে
   const [view, setView] = useState<"form" | "preview" | "done">("form");
   const [done, setDone] = useState<{
     id: string;
@@ -205,7 +213,9 @@ export default function PosForm({
   const results = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return [];
-    return catalog.filter((c) => words.every((w) => c.search.includes(w))).slice(0, 8);
+    return catalog
+      .filter((c) => words.every((w) => c.search.includes(w)))
+      .slice(0, 8);
   }, [query, catalog]);
 
   function addLine(row: SaleVariantRow) {
@@ -221,7 +231,9 @@ export default function PosForm({
         return;
       }
       setLines((prev) =>
-        prev.map((l) => (l.id === row.id ? { ...l, quantity: String(next) } : l))
+        prev.map((l) =>
+          l.id === row.id ? { ...l, quantity: String(next) } : l
+        )
       );
     } else {
       setLines((prev) => [
@@ -242,7 +254,9 @@ export default function PosForm({
     if (!code) return;
 
     const exact = catalog.find(
-      (c) => c.sku.toLowerCase() === code || (c.barcode && c.barcode.toLowerCase() === code)
+      (c) =>
+        c.sku.toLowerCase() === code ||
+        (c.barcode && c.barcode.toLowerCase() === code)
     );
     const pick = exact ?? (results.length === 1 ? results[0] : null);
 
@@ -285,7 +299,8 @@ export default function PosForm({
   );
   const totalQty = lines.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0);
   // ছাড় মোটের চেয়ে কম না হলে ধরা হবে না
-  const discount = extraDiscount > 0 && extraDiscount < itemsTotal ? extraDiscount : 0;
+  const discount =
+    extraDiscount > 0 && extraDiscount < itemsTotal ? extraDiscount : 0;
   const total = round2(itemsTotal - discount); // প্রদেয় মোট
   const paidValue = paid === null ? String(total) : paid;
   const paidNumber = Number(paidValue) || 0;
@@ -299,7 +314,7 @@ export default function PosForm({
     setExtraDiscount(round2(discount + due));
   }
 
-        async function submitSale(asDraft: boolean) {
+  async function submitSale(asDraft: boolean) {
     if (submitLock.current) return;
 
     submitLock.current = true;
@@ -326,7 +341,7 @@ export default function PosForm({
 
     let navigated = false;
     try {
-            const result =
+      const result =
         draft && draft.kind === "sale"
           ? await editSaleAction(draft.id, payload, reason)
           : draft
@@ -348,7 +363,9 @@ export default function PosForm({
         }
         navigated = true;
         router.push(
-          draft ? `/admin/sales/${result.id}` : "/admin/sales?status=DRAFT&saved=draft"
+          draft
+            ? `/admin/sales/${result.id}`
+            : "/admin/sales?status=DRAFT&saved=draft"
         );
         return;
       }
@@ -363,7 +380,7 @@ export default function PosForm({
     }
   }
 
-    // "মেমো দেখুন": সেভ না করে শুধু রিভিউ
+  // "মেমো দেখুন": সেভ না করে শুধু রিভিউ
   function showPreview() {
     setFormError(null);
     if (lines.length === 0) return;
@@ -386,7 +403,7 @@ export default function PosForm({
 
   const doneInfo = view === "done" ? done : null;
   const memo: MemoData = {
-        saleNumber:
+    saleNumber:
       doneInfo?.saleNumber ?? (draft?.kind === "sale" ? draft.saleNumber : null),
     revised: draft?.kind === "sale",
     dateText: doneInfo?.dateText ?? nowText(),
@@ -407,7 +424,8 @@ export default function PosForm({
     total,
     paid: paidNumber,
     due,
-    payMethodLabel: PAY_OPTIONS.find((o) => o.value === payMethod)?.label ?? payMethod,
+    payMethodLabel:
+      PAY_OPTIONS.find((o) => o.value === payMethod)?.label ?? payMethod,
     note: note.trim() || null,
   };
 
@@ -422,13 +440,20 @@ export default function PosForm({
 
         {doneInfo ? (
           <div className="rounded-md bg-green-50 p-3 text-sm text-green-700">
-               {draft?.kind === "sale" ? "সংশোধন সংরক্ষণ হয়েছে।" : "বিক্রয় কনফার্ম হয়েছে।"} মেমো নম্বর:{" "}
-                       <span className="font-mono font-bold">{doneInfo.saleNumber}</span>।{" "}
-            {draft?.kind === "sale" ? "স্টক মিলিয়ে নেওয়া হয়েছে।" : "স্টক কমেছে।"}
+            {draft?.kind === "sale"
+              ? "সংশোধন সংরক্ষণ হয়েছে।"
+              : "বিক্রয় কনফার্ম হয়েছে।"}{" "}
+            মেমো নম্বর:{" "}
+            <span className="font-mono font-bold">{doneInfo.saleNumber}</span>।{" "}
+            {draft?.kind === "sale"
+              ? "স্টক মিলিয়ে নেওয়া হয়েছে।"
+              : "স্টক কমেছে।"}
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-yellow-50 p-3 text-sm text-yellow-800">
-            <span>মেমো রিভিউ: এখনো সেভ হয়নি। ভুল থাকলে ফিরে গিয়ে ঠিক করুন।</span>
+            <span>
+              মেমো রিভিউ: এখনো সেভ হয়নি। ভুল থাকলে ফিরে গিয়ে ঠিক করুন।
+            </span>
             <button
               type="button"
               onClick={() => setView("form")}
@@ -483,7 +508,7 @@ export default function PosForm({
                 disabled={saving}
                 className="rounded-md bg-green-600 px-6 py-2.5 font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-300"
               >
-                                {saving
+                {saving
                   ? "সংরক্ষণ হচ্ছে..."
                   : draft?.kind === "sale"
                     ? "সংশোধন কনফার্ম করুন"
@@ -505,441 +530,513 @@ export default function PosForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-                  {draft && draft.kind === "draft" && (
-        <p className="rounded-md bg-yellow-50 p-3 text-sm text-yellow-800">
-          ড্রাফট এডিট করছেন: <span className="font-mono">{draft.saleNumber}</span>। পণ্য
-          বদলালে স্টক শুধু পার্থক্য অনুযায়ী কমবে বা বাড়বে।
-        </p>
-      )}
-      {draft && draft.kind === "sale" && (
-        <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-800">
-          কনফার্ম হওয়া বিক্রয় সংশোধন করছেন:{" "}
-          <span className="font-mono">{draft.saleNumber}</span>। মেমো নম্বর একই থাকবে, স্টক
-          শুধু পার্থক্য অনুযায়ী মিলবে, আর সংশোধনের লগ জমা থাকবে। ক্রেতা বদলানো যাবে না।
-        </p>
-      )}
-      {/* ক্রেতা */}
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <p className="mb-2 text-sm font-medium text-gray-700">ক্রেতা</p>
+    <form
+      onSubmit={handleSubmit}
+           className="grid gap-5 pb-24 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:pb-0"
+    >
+      {/* বাম অংশ: ক্রেতা, পণ্য খোঁজা, পণ্যের লাইন */}
+      <div className="space-y-4">
+        {draft && draft.kind === "draft" && (
+          <p className="rounded-md bg-yellow-50 p-3 text-sm text-yellow-800">
+            ড্রাফট এডিট করছেন:{" "}
+            <span className="font-mono">{draft.saleNumber}</span>। পণ্য বদলালে
+            স্টক শুধু পার্থক্য অনুযায়ী কমবে বা বাড়বে।
+          </p>
+        )}
+        {draft && draft.kind === "sale" && (
+          <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-800">
+            কনফার্ম হওয়া বিক্রয় সংশোধন করছেন:{" "}
+            <span className="font-mono">{draft.saleNumber}</span>। মেমো নম্বর
+            একই থাকবে, স্টক শুধু পার্থক্য অনুযায়ী মিলবে, আর সংশোধনের লগ জমা
+            থাকবে। ক্রেতা বদলানো যাবে না।
+          </p>
+        )}
 
-               {draft?.kind === "sale" ? (
-          <div className="rounded-md bg-gray-50 p-3 text-sm">
-            <p className="font-medium">
-              {customer?.name ?? (custName.trim() || "Walk-in ক্রেতা")}
-            </p>
-            {customer && <p className="text-xs text-gray-600">{customer.phone}</p>}
-            <p className="mt-1 text-xs text-gray-500">সংশোধনে ক্রেতা বদলানো যায় না।</p>
-          </div>
-        ) : customer ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-blue-50 p-3 text-sm">
-            <div>
+        {/* ক্রেতা */}
+        <div className={cardClass}>
+          <p className="mb-2 text-sm font-medium text-gray-700">ক্রেতা</p>
+
+          {draft?.kind === "sale" ? (
+            <div className="rounded-md bg-gray-50 p-3 text-sm">
               <p className="font-medium">
-                {customer.name}{" "}
-                <span className="text-xs font-normal text-gray-600">
-                  ({customerTypeLabel(customer.type)})
-                </span>
+                {customer?.name ?? (custName.trim() || "Walk-in ক্রেতা")}
               </p>
-              <p className="text-xs text-gray-600">
-                {customer.contactName && <>{customer.contactName} · </>}
-                {customer.phone}
+              {customer && (
+                <p className="text-xs text-gray-600">{customer.phone}</p>
+              )}
+              <p className="mt-1 text-xs text-gray-500">
+                সংশোধনে ক্রেতা বদলানো যায় না।
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setCustomer(null)}
-              className="text-sm text-blue-600 hover:underline"
-            >
-              বদলান
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-gray-600">
-                  {nameLabel(custType)}
-                </span>
-                <input
-                  type="text"
-                  value={custName}
-                  maxLength={80}
-                  onChange={(e) => setCustName(e.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-gray-600">
-                  মোবাইল নম্বর
-                </span>
-                <input
-                  type="text"
-                  inputMode="tel"
-                  value={custPhone}
-                  maxLength={20}
-                  placeholder="01XXXXXXXXX"
-                  onChange={(e) => setCustPhone(e.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-gray-600">ধরন</span>
-                <select
-                  value={custType}
-                  onChange={(e) => setCustType(e.target.value as CustomerTypeKey)}
-                  className={inputClass}
-                >
-                  {CUSTOMER_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {CUSTOMER_TYPE_LABELS[t]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          ) : customer ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-blue-50 p-3 text-sm">
+              <div>
+                <p className="font-medium">
+                  {customer.name}{" "}
+                  <span className="text-xs font-normal text-gray-600">
+                    ({customerTypeLabel(customer.type)})
+                  </span>
+                </p>
+                <p className="text-xs text-gray-600">
+                  {customer.contactName && <>{customer.contactName} · </>}
+                  {customer.phone}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCustomer(null)}
+                className="text-sm text-blue-600 hover:underline"
+              >
+                বদলান
+              </button>
             </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">
+                    {nameLabel(custType)}
+                  </span>
+                  <input
+                    type="text"
+                    value={custName}
+                    maxLength={80}
+                    onChange={(e) => setCustName(e.target.value)}
+                    className={inputClass}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">
+                    মোবাইল নম্বর
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="tel"
+                    value={custPhone}
+                    maxLength={20}
+                    placeholder="01XXXXXXXXX"
+                    onChange={(e) => setCustPhone(e.target.value)}
+                    className={inputClass}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">
+                    ধরন
+                  </span>
+                  <select
+                    value={custType}
+                    onChange={(e) =>
+                      setCustType(e.target.value as CustomerTypeKey)
+                    }
+                    className={inputClass}
+                  >
+                    {CUSTOMER_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {CUSTOMER_TYPE_LABELS[t]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-            {nameResults.length > 0 && (
-              <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
-                {nameResults.map((c) => (
-                  <li key={c.id}>
+              {nameResults.length > 0 && (
+                <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
+                  {nameResults.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomer(c);
+                          setCustName("");
+                          setCustPhone("");
+                          setNameResults([]);
+                        }}
+                        className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-blue-50"
+                      >
+                        <span>
+                          {c.name}
+                          <span className="ml-2 text-xs text-gray-500">
+                            {customerTypeLabel(c.type)}
+                          </span>
+                        </span>
+                        <span className="text-xs text-gray-500">{c.phone}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {phoneNotFound ? (
+                <p className="text-sm text-green-700">
+                  {custName.trim().length >= 2
+                    ? "এই নম্বরে পুরনো ক্রেতা নেই। বিক্রয় সেভ করলে নতুন ক্রেতা হিসেবে জমা হবে।"
+                    : "এই নম্বরে পুরনো ক্রেতা নেই। নতুন ক্রেতা হিসেবে জমা করতে নাম লিখুন।"}
+                </p>
+              ) : (
+                <p className="text-xs text-gray-500">
+                  নম্বর দিলেই পুরনো ক্রেতা অটো আসবে। নাম ও নম্বর ফাঁকা রাখলে
+                  walk-in (সরাসরি নগদ ক্রেতা)।
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* পণ্য খোঁজা / স্ক্যান */}
+        <div className={cardClass}>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-gray-700">
+              পণ্য খুঁজুন বা বারকোড স্ক্যান করুন (নাম, SKU, বারকোড বা ব্র্যান্ড)
+            </span>
+            <input
+              ref={scanRef}
+              type="text"
+              autoFocus
+              value={query}
+              maxLength={60}
+              placeholder="লিখুন অথবা স্ক্যান করুন"
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setScanMsg(null);
+              }}
+              onKeyDown={handleScanKey}
+              className="w-full rounded-md border-2 border-gray-300 bg-white px-4 py-3 text-base focus:border-blue-600 focus:outline-none"
+            />
+          </label>
+
+          {scanMsg && <p className="mt-2 text-sm text-red-600">{scanMsg}</p>}
+
+          {results.length > 0 && (
+            <ul className="mt-2 divide-y divide-gray-100 rounded-md border border-gray-200">
+              {results.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    disabled={r.stock < 1}
+                    onClick={() => addLine(r)}
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-blue-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    <span>
+                      {r.name}
+                      <span className="ml-2 text-xs text-gray-500">{r.sku}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-gray-500">
+                      {r.stock < 1 ? "স্টক নেই" : `স্টক ${r.stock}`} ·{" "}
+                      {taka(r.price)}
+                      {lines.some((l) => l.id === r.id) && " · যোগ করা"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {query.trim() !== "" && results.length === 0 && !scanMsg && (
+            <p className="mt-2 text-sm text-gray-500">
+              কোনো পণ্য পাওয়া যায়নি।
+            </p>
+          )}
+        </div>
+
+        {/* পণ্যের লাইন */}
+        {lines.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-gray-700">
+              মোট পণ্য: {lines.length}টি (মোট পরিমাণ {totalQty})
+            </p>
+
+            {lines.map((l, idx) => {
+              const qty = Number(l.quantity) || 0;
+              const unit = Number(l.unitPrice) || 0;
+              const discountPct =
+                l.price > 0 ? ((l.price - unit) / l.price) * 100 : 0;
+              const isLoss = lossIds.includes(l.id);
+              const lossAmount =
+                canViewCost && l.costPrice !== null && unit < l.costPrice
+                  ? round2((l.costPrice - unit) * qty)
+                  : null;
+
+              return (
+                <div
+                  key={l.id}
+                  className={`rounded-xl border bg-white p-4 ${
+                    isLoss ? "border-red-300" : "border-gray-200"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <p className="font-medium">{l.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {l.sku} · স্টক {l.stock} · আসল দাম {taka(l.price)}
+                        </p>
+                      </div>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setCustomer(c);
-                        setCustName("");
-                        setCustPhone("");
-                        setNameResults([]);
-                      }}
-                      className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-blue-50"
+                      onClick={() => removeLine(l.id)}
+                      className="shrink-0 text-sm text-red-600 hover:underline"
                     >
-                      <span>
-                        {c.name}
-                        <span className="ml-2 text-xs text-gray-500">
-                          {customerTypeLabel(c.type)}
-                        </span>
-                      </span>
-                      <span className="text-xs text-gray-500">{c.phone}</span>
+                      বাদ দিন
                     </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  </div>
 
-            {phoneNotFound ? (
-              <p className="text-sm text-green-700">
-                {custName.trim().length >= 2
-                  ? "এই নম্বরে পুরনো ক্রেতা নেই। বিক্রয় সেভ করলে নতুন ক্রেতা হিসেবে জমা হবে।"
-                  : "এই নম্বরে পুরনো ক্রেতা নেই। নতুন ক্রেতা হিসেবে জমা করতে নাম লিখুন।"}
-              </p>
-            ) : (
-              <p className="text-xs text-gray-500">
-                নম্বর দিলেই পুরনো ক্রেতা অটো আসবে। নাম ও নম্বর ফাঁকা রাখলে walk-in (সরাসরি নগদ ক্রেতা)।
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* পণ্য খোঁজা / স্ক্যান */}
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-gray-700">
-            পণ্য খুঁজুন বা বারকোড স্ক্যান করুন (নাম, SKU, বারকোড বা ব্র্যান্ড)
-          </span>
-          <input
-            ref={scanRef}
-            type="text"
-            autoFocus
-            value={query}
-            maxLength={60}
-            placeholder="লিখুন অথবা স্ক্যান করুন"
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setScanMsg(null);
-            }}
-            onKeyDown={handleScanKey}
-            className={inputClass}
-          />
-        </label>
-
-        {scanMsg && <p className="mt-2 text-sm text-red-600">{scanMsg}</p>}
-
-        {results.length > 0 && (
-          <ul className="mt-2 divide-y divide-gray-100 rounded-md border border-gray-200">
-            {results.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  disabled={r.stock < 1}
-                  onClick={() => addLine(r)}
-                  className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-blue-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
-                >
-                  <span>
-                    {r.name}
-                    <span className="ml-2 text-xs text-gray-500">{r.sku}</span>
-                  </span>
-                  <span className="shrink-0 text-xs text-gray-500">
-                    {r.stock < 1 ? "স্টক নেই" : `স্টক ${r.stock}`} · {taka(r.price)}
-                    {lines.some((l) => l.id === r.id) && " · যোগ করা"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {query.trim() !== "" && results.length === 0 && !scanMsg && (
-          <p className="mt-2 text-sm text-gray-500">কোনো পণ্য পাওয়া যায়নি।</p>
-        )}
-      </div>
-
-      {/* পণ্যের লাইন */}
-      {lines.length > 0 && (
-        <div className="space-y-3">
-          <p className="text-sm font-medium text-gray-700">
-            মোট পণ্য: {lines.length}টি (মোট পরিমাণ {totalQty})
-          </p>
-
-          {lines.map((l, idx) => {
-            const qty = Number(l.quantity) || 0;
-            const unit = Number(l.unitPrice) || 0;
-            const discountPct = l.price > 0 ? ((l.price - unit) / l.price) * 100 : 0;
-            const isLoss = lossIds.includes(l.id);
-            const lossAmount =
-              canViewCost && l.costPrice !== null && unit < l.costPrice
-                ? round2((l.costPrice - unit) * qty)
-                : null;
-
-            return (
-              <div key={l.id} className="rounded-lg border border-gray-200 bg-white p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <p className="font-medium">{l.name}</p>
-                      <p className="text-xs text-gray-500">
-                        {l.sku} · স্টক {l.stock} · আসল দাম {taka(l.price)}
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <div className="block">
+                      <span className="mb-1 block text-xs font-medium text-gray-600">
+                        পরিমাণ
+                      </span>
+                      <div className="flex">
+                        <button
+                          type="button"
+                          onClick={() => changeQty(l, -1)}
+                          disabled={qty <= 1}
+                          aria-label="কমান"
+                          className="w-11 rounded-l-md border border-gray-300 bg-gray-50 text-lg hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={l.quantity}
+                          onChange={(e) =>
+                            updateLine(l.id, { quantity: e.target.value })
+                          }
+                          className="w-full border-y border-gray-300 px-3 py-2 text-center text-sm focus:border-blue-600 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => changeQty(l, 1)}
+                          disabled={qty >= l.stock}
+                          aria-label="বাড়ান"
+                          className="w-11 rounded-r-md border border-gray-300 bg-gray-50 text-lg hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
+                        >
+                          +
+                        </button>
+                      </div>
+                      {qty > l.stock && (
+                        <p className="mt-1 text-xs text-red-600">
+                          স্টকে মাত্র {l.stock}টি আছে।
+                        </p>
+                      )}
+                    </div>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-gray-600">
+                        বিক্রয় দাম (প্রতিটি)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={l.unitPrice}
+                        onChange={(e) =>
+                          updateLine(l.id, { unitPrice: e.target.value })
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                    <div className="flex flex-col justify-end pb-2 text-sm">
+                      <p className="text-gray-600">
+                        লাইন মোট:{" "}
+                        <span className="text-base font-semibold text-gray-900">
+                          {taka(qty * unit)}
+                        </span>
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeLine(l.id)}
-                    className="shrink-0 text-sm text-red-600 hover:underline"
-                  >
-                    বাদ দিন
-                  </button>
-                </div>
 
-                <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                  <div className="block">
-                    <span className="mb-1 block text-xs font-medium text-gray-600">পরিমাণ</span>
-                    <div className="flex">
-                      <button
-                        type="button"
-                        onClick={() => changeQty(l, -1)}
-                        disabled={qty <= 1}
-                        aria-label="কমান"
-                        className="w-11 rounded-l-md border border-gray-300 bg-gray-50 text-lg hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
-                      >
-                        −
-                      </button>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={l.quantity}
-                        onChange={(e) => updateLine(l.id, { quantity: e.target.value })}
-                        className="w-full border-y border-gray-300 px-3 py-2 text-center text-sm focus:border-blue-600 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => changeQty(l, 1)}
-                        disabled={qty >= l.stock}
-                        aria-label="বাড়ান"
-                        className="w-11 rounded-r-md border border-gray-300 bg-gray-50 text-lg hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
-                      >
-                        +
-                      </button>
-                    </div>
-                    {qty > l.stock && (
-                      <p className="mt-1 text-xs text-red-600">
-                        স্টকে মাত্র {l.stock}টি আছে।
+                  <div className="mt-2 space-y-1 text-sm">
+                    {Math.abs(discountPct) >= 0.05 && (
+                      <p className="text-gray-600">
+                        {discountPct > 0
+                          ? `ছাড়: ${discountPct.toFixed(1)}%`
+                          : `আসল দামের চেয়ে ${Math.abs(discountPct).toFixed(1)}% বেশি`}
+                      </p>
+                    )}
+                    {isLoss && (
+                      <p className="font-medium text-red-600">
+                        {lossAmount !== null
+                          ? `সতর্কতা: কেনা দামের চেয়ে ${taka(lossAmount)} কম, লোকসান হচ্ছে।`
+                          : "সতর্কতা: এই দামে লোকসান হচ্ছে।"}
                       </p>
                     )}
                   </div>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-gray-600">
-                      বিক্রয় দাম (প্রতিটি)
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={l.unitPrice}
-                      onChange={(e) => updateLine(l.id, { unitPrice: e.target.value })}
-                      className={inputClass}
-                    />
-                  </label>
-                  <div className="flex flex-col justify-end pb-2 text-sm">
-                    <p className="text-gray-600">
-                      লাইন মোট: <span className="font-medium">{taka(qty * unit)}</span>
-                    </p>
-                  </div>
                 </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-                <div className="mt-2 space-y-1 text-sm">
-                  {Math.abs(discountPct) >= 0.05 && (
-                    <p className="text-gray-600">
-                      {discountPct > 0
-                        ? `ছাড়: ${discountPct.toFixed(1)}%`
-                        : `আসল দামের চেয়ে ${Math.abs(discountPct).toFixed(1)}% বেশি`}
-                    </p>
-                  )}
-                  {isLoss && (
-                    <p className="font-medium text-red-600">
-                      {lossAmount !== null
-                        ? `সতর্কতা: কেনা দামের চেয়ে ${taka(lossAmount)} কম, লোকসান হচ্ছে।`
-                        : "সতর্কতা: এই দামে লোকসান হচ্ছে।"}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* মোট, পরিশোধ, বাকি */}
-      <div className="grid gap-4 rounded-lg border border-gray-200 bg-white p-5 sm:grid-cols-2">
-        <div className="space-y-1 text-sm">
-          {discount > 0 && (
-            <>
-              <p className="text-gray-600">পণ্যের মোট: {taka(itemsTotal)}</p>
-              <p className="text-gray-600">
-                অতিরিক্ত ছাড়: − {taka(discount)}{" "}
+      {/* ডান অংশ: বিলের সারাংশ (স্ক্রল করলেও থাকে) */}
+      <aside className="space-y-3 lg:sticky lg:top-20">
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="bg-admin-navy px-5 py-4 text-white">
+            <p className="text-sm text-[#B9CCE0]">
+              সর্বমোট ({lines.length}টি পণ্য, পরিমাণ {totalQty})
+            </p>
+            <p className="mt-1 text-4xl font-bold tracking-tight">
+              {taka(total)}
+            </p>
+            {discount > 0 && (
+              <p className="mt-1 text-xs text-[#B9CCE0]">
+                পণ্যের মোট {taka(itemsTotal)} − ছাড় {taka(discount)}{" "}
                 <button
                   type="button"
                   onClick={() => setExtraDiscount(0)}
-                  className="ml-1 text-xs text-blue-600 hover:underline"
+                  className="ml-1 underline hover:text-white"
                 >
                   ছাড় বাতিল
                 </button>
               </p>
-            </>
-          )}
-          <p>
-            মোট: <span className="text-lg font-bold">{taka(total)}</span>
-          </p>
-          <p className={due > 0 ? "text-red-600" : "text-gray-700"}>
-            বাকি: <span className="font-bold">{taka(due)}</span>
-          </p>
-          {due < 0 && (
-            <p className="text-xs text-red-600">পরিশোধ মোটের চেয়ে বেশি হয়ে গেছে।</p>
-          )}
-          {due > 0 && !hasCustomer && (
-            <p className="text-xs text-red-600">
-              বাকিতে বিক্রি করতে ক্রেতার মোবাইল নম্বর দিন।
-            </p>
-          )}
-          {due > 0 && paidNumber > 0 && (
-            <button
-              type="button"
-              onClick={closeBill}
-              className="mt-2 rounded-md border border-green-600 px-3 py-2 text-sm font-medium text-green-700 hover:bg-green-50"
-            >
-              বিল পরিশোধিত করুন (বাকি {taka(due)} ছাড়)
-            </button>
-          )}
-        </div>
+            )}
+          </div>
 
-        <div className="space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-gray-700">
-              এখন কত টাকা পেলেন
-            </span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={paidValue}
-              onChange={(e) => setPaid(e.target.value)}
-              className={inputClass}
-            />
-            {paid !== null && (
+          <div className="space-y-3 p-5">
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">
+                এখন কত টাকা পেলেন
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={paidValue}
+                onChange={(e) => setPaid(e.target.value)}
+                className="w-full rounded-md border-2 border-gray-300 bg-white px-3 py-2.5 text-lg font-semibold focus:border-blue-600 focus:outline-none"
+              />
+              {paid !== null && (
+                <button
+                  type="button"
+                  onClick={() => setPaid(null)}
+                  className="mt-1 text-xs text-blue-600 hover:underline"
+                >
+                  পুরো টাকা ধরুন
+                </button>
+              )}
+            </label>
+
+            <div
+              className={`flex items-center justify-between rounded-md px-3 py-2 ${
+                due > 0
+                  ? "bg-red-50 text-red-700"
+                  : due < 0
+                    ? "bg-red-50 text-red-700"
+                    : "bg-green-50 text-green-700"
+              }`}
+            >
+              <span className="text-sm font-medium">বাকি</span>
+              <span className="text-xl font-bold">{taka(due)}</span>
+            </div>
+            {due < 0 && (
+              <p className="text-xs text-red-600">
+                পরিশোধ মোটের চেয়ে বেশি হয়ে গেছে।
+              </p>
+            )}
+            {due > 0 && !hasCustomer && (
+              <p className="text-xs text-red-600">
+                বাকিতে বিক্রি করতে ক্রেতার মোবাইল নম্বর দিন।
+              </p>
+            )}
+            {due > 0 && paidNumber > 0 && (
               <button
                 type="button"
-                onClick={() => setPaid(null)}
-                className="mt-1 text-xs text-blue-600 hover:underline"
+                onClick={closeBill}
+                className="w-full rounded-md border border-green-600 px-3 py-2 text-sm font-medium text-green-700 hover:bg-green-50"
               >
-                পুরো টাকা ধরুন
+                বিল পরিশোধিত করুন (বাকি {taka(due)} ছাড়)
               </button>
             )}
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-gray-700">পেমেন্টের মাধ্যম</span>
-            <select
-              value={payMethod}
-              onChange={(e) => setPayMethod(e.target.value)}
-              className={inputClass}
+
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">
+                পেমেন্টের মাধ্যম
+              </span>
+              <select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value)}
+                className={inputClass}
+              >
+                {PAY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">
+                নোট (ঐচ্ছিক)
+              </span>
+              <textarea
+                value={note}
+                rows={2}
+                maxLength={500}
+                onChange={(e) => setNote(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+
+            {draft?.kind === "sale" && (
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-gray-700">
+                  সংশোধনের কারণ (ঐচ্ছিক)
+                </span>
+                <input
+                  type="text"
+                  value={reason}
+                  maxLength={200}
+                  onChange={(e) => setReason(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+            )}
+
+            {formError && (
+              <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+                {formError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={saving || lines.length === 0}
+              className="w-full rounded-lg bg-brand-orange px-4 py-3.5 text-lg font-bold text-brand-teal shadow-md transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none"
             >
-              {PAY_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              মেমো দেখুন
+            </button>
+            <button
+              type="button"
+              disabled={saving || lines.length === 0}
+              onClick={() => void submitSale(true)}
+              className="w-full rounded-md border border-blue-600 px-4 py-2.5 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400"
+            >
+              {draft ? "ড্রাফট আপডেট করুন" : "ড্রাফট রাখুন"}
+            </button>
+            <p className="text-xs text-gray-500">
+              ড্রাফটে স্টক আটকে থাকে (অন্য কেউ নিতে পারবে না)। ক্রেতা না এলে ড্রাফট
+              মুছলে স্টক ফেরত আসে।
+            </p>
+          </div>
         </div>
-
-        <label className="block sm:col-span-2">
-          <span className="mb-1 block text-sm font-medium text-gray-700">নোট (ঐচ্ছিক)</span>
-          <textarea
-            value={note}
-            rows={2}
-            maxLength={500}
-            onChange={(e) => setNote(e.target.value)}
-            className={inputClass}
-          />
-        </label>
-                {draft?.kind === "sale" && (
-          <label className="block sm:col-span-2">
-            <span className="mb-1 block text-sm font-medium text-gray-700">
-              সংশোধনের কারণ (ঐচ্ছিক)
-            </span>
-            <input
-              type="text"
-              value={reason}
-              maxLength={200}
-              onChange={(e) => setReason(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-        )}
-      </div>
-
-      {formError && (
-        <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{formError}</p>
+      </aside>
+            {lines.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:hidden">
+          <div>
+            <p className="text-xs text-gray-500">সর্বমোট</p>
+            <p className="text-xl font-bold leading-tight">{taka(total)}</p>
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-brand-orange px-6 py-3 text-base font-bold text-brand-teal disabled:bg-gray-300 disabled:text-gray-500"
+          >
+            মেমো দেখুন
+          </button>
+        </div>
       )}
-
-            <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          disabled={saving || lines.length === 0}
-          onClick={() => void submitSale(true)}
-          className="rounded-md border border-blue-600 px-6 py-2.5 font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400"
-        >
-       {draft ? "ড্রাফট আপডেট করুন" : "ড্রাফট রাখুন"}
-        </button>
-        <button
-          type="submit"
-          disabled={saving || lines.length === 0}
-          className="rounded-md bg-blue-600 px-6 py-2.5 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
-        >
-                            মেমো দেখুন
-        </button>
-      </div>
-      <p className="text-xs text-gray-500">
-        ড্রাফটে স্টক আটকে থাকে (অন্য কেউ নিতে পারবে না)। ক্রেতা না এলে ড্রাফট মুছলে স্টক ফেরত আসে।
-      </p>
     </form>
   );
 }

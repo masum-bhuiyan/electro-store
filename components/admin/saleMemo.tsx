@@ -72,7 +72,7 @@ export default function SaleMemo({ data }: { data: MemoData }) {
         </tbody>
       </table>
 
-      <div className="mt-4 flex items-center justify-between gap-6">
+      <div className="keep-together mt-4 flex items-center justify-between gap-6">
         <div>{data.due <= 0 && <PaidSeal />}</div>
         <div className="w-64 space-y-1">
           {data.extraDiscount > 0 && (
@@ -106,7 +106,7 @@ export default function SaleMemo({ data }: { data: MemoData }) {
         <p className="mt-4 whitespace-pre-line text-xs">নোট: {data.note}</p>
       )}
 
-      <div className="mt-16 flex justify-between text-xs">
+      <div className="keep-together mt-16 flex justify-between text-xs">
         <span className="border-t border-black px-6 pt-1">ক্রেতার স্বাক্ষর</span>
         <span className="border-t border-black px-6 pt-1">বিক্রেতার স্বাক্ষর</span>
       </div>

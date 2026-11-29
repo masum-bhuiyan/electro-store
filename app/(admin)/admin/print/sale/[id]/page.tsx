@@ -107,7 +107,7 @@ export default async function SalePrintPage({ params }: Props) {
           </tbody>
         </table>
 
-                <div className="mt-4 flex items-center justify-between gap-6">
+                <div className="keep-together mt-4 flex items-center justify-between gap-6">
              <div>{s.due <= 0 && s.status === "CONFIRMED" && <PaidSeal />}</div>
           <div className="w-64 space-y-1">
             {s.extraDiscount > 0 && (
@@ -143,7 +143,7 @@ export default async function SalePrintPage({ params }: Props) {
           <p className="mt-4 whitespace-pre-line text-xs">নোট: {s.note}</p>
         )}
 
-        <div className="mt-16 flex justify-between text-xs">
+        <div className="keep-together mt-16 flex justify-between text-xs">
           <span className="border-t border-black px-6 pt-1">ক্রেতার স্বাক্ষর</span>
           <span className="border-t border-black px-6 pt-1">বিক্রেতার স্বাক্ষর</span>
         </div>
