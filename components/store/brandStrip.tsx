@@ -3,7 +3,7 @@ import { en } from "@/lib/messages";
 
 export default function BrandStrip() {
   return (
-    <section className="bg-white">
+        <section id="brands" className="scroll-mt-24 bg-white">
       <div className="mx-auto max-w-6xl px-4 py-10 md:py-14">
         <h2 className="mb-5 font-heading text-2xl font-semibold text-brand-teal md:mb-7 md:text-3xl">
           {en.brands.title}

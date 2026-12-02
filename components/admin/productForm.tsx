@@ -11,6 +11,7 @@ import type {
   AdminProductDetail,
   CatalogOptions,
 } from "@/modules/products/admin";
+import ImageUploader from "@/components/admin/imageUploader";
 
 type FormState = {
   name: string;
@@ -216,6 +217,50 @@ export default function ProductForm({
   function removeSpec(key: string) {
     setSpecs((prev) => prev.filter((s) => s.key !== key));
   }
+    const MAX_IMAGES = 8;
+
+  // আপলোড হওয়া ছবির লিংক তালিকার শেষে জোড়া হয়
+  function addUploadedImage(url: string) {
+    setForm((prev) => {
+      const lines = prev.imagesText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (lines.length >= MAX_IMAGES || lines.includes(url)) return prev;
+      return { ...prev, imagesText: [...lines, url].join("\n") };
+    });
+  }
+
+  // তালিকা থেকে একটা ছবি সরানো
+  function removeImage(url: string) {
+    setForm((prev) => ({
+      ...prev,
+      imagesText: prev.imagesText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter((s) => s && s !== url)
+        .join("\n"),
+    }));
+  }
+
+  // প্রথম ছবিটাই মূল ছবি: বেছে নিলে সেটা সবার আগে আসে
+  function makeFirstImage(url: string) {
+    setForm((prev) => {
+      const lines = prev.imagesText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return {
+        ...prev,
+        imagesText: [url, ...lines.filter((s) => s !== url)].join("\n"),
+      };
+    });
+  }
+
+  const imageList = form.imagesText
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -603,11 +648,64 @@ export default function ProductForm({
       </section>
 
       <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-5">
-        <h2 className="text-lg font-bold">ছবির লিংক (ঐচ্ছিক)</h2>
+        <h2 className="text-lg font-bold">ছবি (ঐচ্ছিক)</h2>
+
+        <div className="space-y-2">
+          <ImageUploader
+            target="product"
+            multiple
+            label="ছবি আপলোড করুন"
+            onUploaded={addUploadedImage}
+          />
+          <p className="text-xs text-gray-500">
+            সর্বোচ্চ {MAX_IMAGES}টা ছবি। প্রথম ছবিটাই তালিকা ও শেয়ারে দেখাবে।
+          </p>
+          {errors.images && (
+            <p className="text-sm text-red-600">{errors.images}</p>
+          )}
+        </div>
+
+        {imageList.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {imageList.map((url, idx) => (
+              <div
+                key={url}
+                className="space-y-1 rounded-md border border-gray-200 p-2"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={url}
+                  alt={`ছবি ${idx + 1}`}
+                  className="h-28 w-full rounded object-cover"
+                />
+                <div className="flex items-center justify-between text-xs">
+                  {idx === 0 ? (
+                    <span className="font-medium text-green-700">মূল ছবি</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => makeFirstImage(url)}
+                      className="text-blue-600 underline"
+                    >
+                      মূল করুন
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeImage(url)}
+                    className="text-gray-500 hover:text-red-600"
+                  >
+                    সরান
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         <Field
-          label="প্রতি লাইনে একটা https:// লিংক (সর্বোচ্চ ৮টা)"
-          error={errors.images}
-          hint="Cloudinary থেকে কপি করা লিংক। প্রথম ছবিটাই তালিকা ও শেয়ারে দেখাবে।"
+          label="লিংক (প্রতি লাইনে একটা https:// লিংক)"
+          hint="চাইলে অন্য Cloudinary লিংক হাতে বসাতে পারেন।"
         >
           <textarea
             value={form.imagesText}

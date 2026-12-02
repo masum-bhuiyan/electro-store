@@ -1,7 +1,15 @@
 // সাইটের ইংরেজি লেখা এক জায়গায়। পরে bn যোগ করলেই বাংলা হবে।
 export const en = {
   shopName: "Bhuiyan Tools",
-  nav: { shop: "Shop", track: "Track Order" },
+    nav: {
+    shop: "Shop",
+    brands: "Brands",
+    blog: "Blog",
+    contact: "Contact",
+    track: "Track Order",
+    menu: "Open menu",
+    closeMenu: "Close menu",
+  },
   hero: {
     eyebrow: "MOBILE REPAIR TOOLS · BANGLADESH",
     title1: "Original Tools.",

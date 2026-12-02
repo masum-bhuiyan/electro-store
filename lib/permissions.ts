@@ -28,6 +28,7 @@ export const ALL_PERMISSIONS = [
   "purchase.manage", // (ERP-4)
   "money.manage", // খরচ, ক্যাশ, ব্যাংক, বাকি আদায় (ERP-5/6)
   "reports.view", // (ERP-7)
+  "blog.manage", // ব্লগ লেখা ও প্রকাশ
   "ownerFinance.view", // মালিকের গোপন হিসাব
   "staff.manage", // কর্মচারী যোগ/বন্ধ/role বদল
 ] as const;
@@ -51,6 +52,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "purchase.manage": "মাল কেনা",
   "money.manage": "টাকা-পয়সা, খরচ, ক্যাশ",
   "reports.view": "রিপোর্ট দেখা",
+  "blog.manage": "ব্লগ লেখা ও প্রকাশ",
   "ownerFinance.view": "মালিকের গোপন হিসাব",
   "staff.manage": "কর্মচারী ব্যবস্থাপনা",
 };

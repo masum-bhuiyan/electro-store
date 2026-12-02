@@ -79,6 +79,11 @@ export default async function PanelLayout({
         can("money.manage"),
       ],
     },
+        {
+      title: "ব্লগ",
+      items: [{ label: "ব্লগ পোস্ট", href: "/admin/blog" }],
+      show: [can("blog.manage")],
+    },
     {
       title: "সেটিংস",
       items: [{ label: "কর্মচারী", href: "/admin/staff" }],
