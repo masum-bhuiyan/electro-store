@@ -8,19 +8,22 @@ import { WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 export default function Hero() {
   return (
-    <section className="relative isolate flex min-h-[calc(100svh-7rem)] flex-col overflow-hidden bg-brand-teal text-white md:min-h-[calc(100svh-4.5rem)]">
-      <picture>
-        <source media="(min-width: 768px)" srcSet="/hero-desktop.webp" />
+    <section className="relative isolate flex flex-col overflow-hidden bg-brand-teal text-white md:min-h-[calc(100svh-4.5rem)]">
+      {/* ফোনে: গোল কোণের ছবির কার্ড। ডেস্কটপে: পুরো হিরোর পেছনের ছবি */}
+      <div className="relative mx-4 mt-4 aspect-[4/3] overflow-hidden rounded-2xl md:absolute md:inset-0 md:-z-20 md:m-0 md:aspect-auto md:rounded-none">
         <img
-          src="/hero-mobile.webp"
+          src="/hero-desktop.webp"
           alt=""
           fetchPriority="high"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_center] md:object-[72%_center]"
+          className="absolute inset-0 h-full w-full object-cover object-[85%_center] md:object-[72%_center]"
         />
-      </picture>
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(17,44,45,.35)_0%,rgba(17,44,45,.1)_30%,rgba(17,44,45,.6)_50%,rgba(17,44,45,.92)_75%,rgba(17,44,45,.95)_100%)] md:bg-[linear-gradient(90deg,rgba(17,44,45,.92)_0%,rgba(17,44,45,.8)_30%,rgba(17,44,45,.45)_48%,rgba(17,44,45,.05)_62%,rgba(17,44,45,0)_100%)]" />
-      <div className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-8 md:py-10">
-        <div className="max-w-xl [text-shadow:0_2px_14px_rgba(0,0,0,0.5)]">
+      </div>
+
+      {/* গাঢ় ওভারল শুধু ডেস্কটপে (বাঁ দিকের লেখার জন্য) */}
+      <div className="absolute inset-0 -z-10 hidden md:block md:bg-[linear-gradient(90deg,rgba(17,44,45,.92)_0%,rgba(17,44,45,.8)_30%,rgba(17,44,45,.45)_48%,rgba(17,44,45,.05)_62%,rgba(17,44,45,0)_100%)]" />
+
+      <div className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 pb-8 pt-6 md:py-10">
+        <div className="max-w-xl md:[text-shadow:0_2px_14px_rgba(0,0,0,0.5)]">
           <p className="text-xs font-bold tracking-widest text-sky-300 md:text-sm">
             {en.hero.eyebrow}
           </p>
@@ -29,18 +32,21 @@ export default function Hero() {
             <br />
             {en.hero.title2}
           </h1>
-          <p className="mt-4 text-base leading-relaxed text-white/85 md:text-lg">
+          <p className="mt-4 text-sm leading-relaxed text-white/85 md:text-lg">
             {en.hero.text}
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/products" className={buttonClass("primary", "lg")}>
+          <div className="mt-6 flex gap-3">
+            <Link
+              href="/products"
+              className={`${buttonClass("primary", "lg")} flex-1 md:flex-none`}
+            >
               {en.hero.shop}
             </Link>
             <a
               href={`https://wa.me/${WHATSAPP_NUMBER}`}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonClass("light", "lg")}
+              className={`${buttonClass("light", "lg")} flex-1 md:flex-none`}
             >
               <Icon name="chat" size={20} />
               {en.hero.whatsapp}
@@ -49,7 +55,8 @@ export default function Hero() {
         </div>
       </div>
 
-           <div className="w-full">
+      {/* ট্রাস্ট বক্স শুধু ডেস্কটপে */}
+      <div className="hidden w-full md:block">
         <TrustStrip />
       </div>
     </section>

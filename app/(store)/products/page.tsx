@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import Pagination from "@/components/store/pagination";
 import ProductCard from "@/components/store/productCard";
-import ProductFilters from "@/components/store/productFilters";
 import { en } from "@/lib/messages";
 import { SHOP_NAME } from "@/lib/site";
-import { getStoreCategories } from "@/modules/catalog/queries";
 import { getProducts } from "@/modules/products/queries";
 
 // আপাতত প্রতিবার ডাটাবেস থেকে নতুন ডাটা আনবে। ক্যাশিং পরে।
@@ -37,19 +34,16 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   };
 }
 
-const chip =
-  "inline-flex min-h-11 items-center rounded-lg border-2 px-4 text-sm font-semibold transition-colors";
-
 export default async function ProductsPage({ searchParams }: Props) {
   const sp = await searchParams;
 
   const q = first(sp.q)?.trim() || undefined;
   const pageNumber = Math.floor(Number(first(sp.page))) || 1;
 
-  const [categories, { items, total, page, totalPages }] = await Promise.all([
-    getStoreCategories(),
-    getProducts({ q, page: pageNumber }),
-  ]);
+  const { items, total, page, totalPages } = await getProducts({
+    q,
+    page: pageNumber,
+  });
 
   // পেজ নম্বরের লিংকে সার্চ ধরে রাখার জন্য
   const params: Record<string, string> = {};
@@ -60,25 +54,6 @@ export default async function ProductsPage({ searchParams }: Props) {
       <h1 className="mb-6 font-heading text-2xl font-semibold text-brand-teal md:text-3xl">
         {q ? en.list.resultsFor(q) : en.list.title}
       </h1>
-
-      <ProductFilters q={q} />
-
-      {categories.length > 0 && (
-        <div className="mb-6 flex flex-wrap gap-2">
-          <span className={`${chip} border-brand-teal bg-brand-teal text-white`}>
-            {en.category.all}
-          </span>
-          {categories.map((c) => (
-            <Link
-              key={c.id}
-              href={`/category/${c.slug}`}
-              className={`${chip} border-gray-300 text-brand-teal hover:border-brand-blue`}
-            >
-              {c.name}
-            </Link>
-          ))}
-        </div>
-      )}
 
       <p className="mb-4 text-sm text-gray-600">{en.category.found(total)}</p>
 

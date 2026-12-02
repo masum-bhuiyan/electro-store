@@ -25,7 +25,7 @@ export type DefaultVariant = {
 };
 
 // প্রতি পেজে কয়টা প্রোডাক্ট দেখাব। এখন পরীক্ষার জন্য ২, দিনের শেষে ১২ করব
-export const PAGE_SIZE = 12;
+export const PAGE_SIZE = 40;
 
 export type ProductFilters = {
   q?: string;
