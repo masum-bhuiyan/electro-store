@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import PrintButton from "@/components/admin/printButton";
+import CustomerHistoryButton from "@/components/admin/customerHistory";
 import SaleMemo, { type MemoData } from "@/components/admin/saleMemo";
 import {
   checkBelowCostAction,
@@ -567,6 +568,15 @@ export default function PosForm({
               <p className="mt-1 text-xs text-gray-500">
                 সংশোধনে ক্রেতা বদলানো যায় না।
               </p>
+                            {customer && (
+                <div className="mt-2">
+                  <CustomerHistoryButton
+                    key={customer.id}
+                    customerId={customer.id}
+                    customerName={customer.name}
+                  />
+                </div>
+              )}
             </div>
           ) : customer ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-blue-50 p-3 text-sm">
@@ -582,13 +592,20 @@ export default function PosForm({
                   {customer.phone}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setCustomer(null)}
-                className="text-sm text-blue-600 hover:underline"
-              >
-                বদলান
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <CustomerHistoryButton
+                  key={customer.id}
+                  customerId={customer.id}
+                  customerName={customer.name}
+                />
+                <button
+                  type="button"
+                  onClick={() => setCustomer(null)}
+                  className="min-h-11 text-sm text-blue-600 hover:underline"
+                >
+                  বদলান
+                </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-3">

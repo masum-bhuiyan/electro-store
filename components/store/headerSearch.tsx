@@ -13,11 +13,54 @@ type Suggestion = {
   price: number;
 };
 
+// placeholder-এ একটার পর একটা এই নামগুলো type হবে
+const TYPING_WORDS = [
+  "microscope...",
+  "soldering iron...",
+  "hot air gun...",
+  "DC power supply...",
+  "multimeter...",
+];
+
 export default function HeaderSearch() {
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [animated, setAnimated] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
+  const paused = focused || text !== "";
+
+  // type হওয়া ও মুছে যাওয়ার animation
+  useEffect(() => {
+    if (paused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let word = 0;
+    let length = 0;
+    let deleting = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    function tick() {
+      const current = TYPING_WORDS[word];
+      length += deleting ? -1 : 1;
+      setAnimated(`Search ${current.slice(0, length)}`);
+
+      let delay = deleting ? 45 : 90;
+      if (!deleting && length === current.length) {
+        deleting = true;
+        delay = 1500; // পুরো নাম লেখার পর একটু থামা
+      } else if (deleting && length === 0) {
+        deleting = false;
+        word = (word + 1) % TYPING_WORDS.length;
+        delay = 300;
+      }
+      timer = setTimeout(tick, delay);
+    }
+
+    timer = setTimeout(tick, 400);
+    return () => clearTimeout(timer);
+  }, [paused]);
 
   useEffect(() => {
     const term = text.trim();
@@ -54,6 +97,8 @@ export default function HeaderSearch() {
   }, []);
 
   const showList = open && text.trim().length >= 2 && suggestions.length > 0;
+  const placeholder =
+    paused || !animated ? en.list.searchPlaceholder : animated;
 
   return (
     <form action="/products" method="get" role="search" className="w-full">
@@ -77,11 +122,15 @@ export default function HeaderSearch() {
             setText(e.target.value);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setFocused(true);
+            setOpen(true);
+          }}
+          onBlur={() => setFocused(false)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
           }}
-          placeholder={en.list.searchPlaceholder}
+          placeholder={placeholder}
           className="h-11 w-full rounded-lg border-2 border-transparent bg-white pl-10 pr-3 text-base text-brand-teal placeholder:text-gray-500 focus:border-brand-orange"
         />
 
