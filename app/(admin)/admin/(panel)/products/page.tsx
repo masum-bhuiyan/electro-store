@@ -2,7 +2,11 @@ import Link from "next/link";
 import ProductActiveToggle from "@/components/admin/productActiveToggle";
 import { formatPrice } from "@/lib/format";
 import { requirePermission } from "@/modules/auth/session";
-import { getAdminProducts } from "@/modules/products/admin";
+import {
+  ADMIN_PAGE_SIZE,
+  ADMIN_PAGE_SIZES,
+  getAdminProducts,
+} from "@/modules/products/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -21,32 +25,50 @@ export default async function AdminProductsPage({ searchParams }: Props) {
   const sp = await searchParams;
   const q = first(sp.q)?.trim() || undefined;
   const pageNumber = Math.floor(Number(first(sp.page))) || 1;
+  const perNumber = Math.floor(Number(first(sp.per))) || undefined;
   const saved = first(sp.saved) === "1";
 
-  const { items, total, page, totalPages } = await getAdminProducts({
+  const { items, total, page, pageSize, totalPages } = await getAdminProducts({
     q,
     page: pageNumber,
+    pageSize: perNumber,
   });
 
-  function pageHref(target: number): string {
+  function buildHref(target: number, size: number): string {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
+    if (size !== ADMIN_PAGE_SIZE) params.set("per", String(size));
     if (target > 1) params.set("page", String(target));
     const query = params.toString();
     return query ? `/admin/products?${query}` : "/admin/products";
   }
+
+  function pageHref(target: number): string {
+    return buildHref(target, pageSize);
+  }
+
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
 
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">প্রোডাক্ট</h1>
         {canEdit && (
-          <Link
-            href="/admin/products/new"
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            + নতুন প্রোডাক্ট
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/products/bulk"
+              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50"
+            >
+              বাল্ক এডিট
+            </Link>
+            <Link
+              href="/admin/products/new"
+              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              + নতুন প্রোডাক্ট
+            </Link>
+          </div>
         )}
       </div>
 
@@ -64,6 +86,9 @@ export default async function AdminProductsPage({ searchParams }: Props) {
           placeholder="নাম, মডেল, ব্র্যান্ড বা SKU দিয়ে খুঁজুন"
           className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
         />
+        {pageSize !== ADMIN_PAGE_SIZE && (
+          <input type="hidden" name="per" value={pageSize} />
+        )}
         <button
           type="submit"
           className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50"
@@ -72,7 +97,28 @@ export default async function AdminProductsPage({ searchParams }: Props) {
         </button>
       </form>
 
-      <p className="mb-3 text-sm text-gray-500">{total}টি প্রোডাক্ট</p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <p className="text-gray-500">
+          মোট {total}টি প্রোডাক্ট
+          {total > 0 && ` (দেখানো হচ্ছে ${from}–${to})`}
+        </p>
+        <div className="flex items-center gap-2">
+          <span className="text-gray-500">প্রতি পেজে:</span>
+          {ADMIN_PAGE_SIZES.map((size) => (
+            <Link
+              key={size}
+              href={buildHref(1, size)}
+              className={
+                size === pageSize
+                  ? "rounded-md bg-blue-600 px-3 py-1 font-medium text-white"
+                  : "rounded-md border border-gray-300 bg-white px-3 py-1 hover:bg-gray-50"
+              }
+            >
+              {size}
+            </Link>
+          ))}
+        </div>
+      </div>
 
       {items.length === 0 ? (
         <p className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-500">

@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export const ADMIN_PAGE_SIZE = 20;
+export const ADMIN_PAGE_SIZES = [20, 50, 100, 200] as const;
 
 export type AdminProductRow = {
   id: string;
@@ -20,6 +21,7 @@ export type AdminProductList = {
   items: AdminProductRow[];
   total: number;
   page: number;
+  pageSize: number;
   totalPages: number;
 };
 
@@ -59,8 +61,16 @@ export type CatalogOptions = {
 export async function getAdminProducts(params: {
   q?: string;
   page?: number;
+  pageSize?: number;
 }): Promise<AdminProductList> {
   const where: Prisma.ProductWhereInput = {};
+
+  // ব্রাউজার থেকে আসা সংখ্যা বিশ্বাস করি না: শুধু তালিকার মান চলবে
+  const pageSize = (ADMIN_PAGE_SIZES as readonly number[]).includes(
+    params.pageSize ?? 0
+  )
+    ? (params.pageSize as number)
+    : ADMIN_PAGE_SIZE;
 
   const q = params.q?.trim();
   if (q) {
@@ -74,14 +84,14 @@ export async function getAdminProducts(params: {
   }
 
   const total = await prisma.product.count({ where });
-  const totalPages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(Math.max(1, params.page ?? 1), totalPages);
 
   const products = await prisma.product.findMany({
     where,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    skip: (page - 1) * ADMIN_PAGE_SIZE,
-    take: ADMIN_PAGE_SIZE,
+    skip: (page - 1) * pageSize,
+    take: pageSize,
     include: {
       brand: { select: { name: true } },
       category: { select: { name: true } },
@@ -105,7 +115,7 @@ export async function getAdminProducts(params: {
         : 0,
   }));
 
-  return { items, total, page, totalPages };
+  return { items, total, page, pageSize, totalPages };
 }
 
 export async function getAdminProduct(

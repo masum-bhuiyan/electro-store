@@ -1,0 +1,457 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  applyBulkProductAction,
+  saveBulkProductsAction,
+} from "@/app/(admin)/admin/(panel)/products/bulk/actions";
+import type { BulkProductRow } from "@/modules/products/bulk";
+
+type Opt = { id: string; name: string };
+
+type Row = {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  brandName: string;
+  categoryName: string;
+  totalStock: number;
+  variantCount: number;
+  variantId: string | null;
+  price: string;
+  comparePrice: string;
+  isActive: boolean;
+  basePrice: string;
+  baseCompare: string;
+  baseActive: boolean;
+};
+
+const inputClass =
+  "w-28 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-blue-600 focus:outline-none";
+const selectClass =
+  "rounded-md border border-gray-300 bg-white px-2 py-2 text-sm focus:border-blue-600 focus:outline-none";
+
+function toRow(p: BulkProductRow): Row {
+  const price = p.price === null ? "" : String(p.price);
+  const compare = p.comparePrice === null ? "" : String(p.comparePrice);
+  return {
+    id: p.id,
+    name: p.name,
+    imageUrl: p.imageUrl,
+    brandName: p.brandName,
+    categoryName: p.categoryName,
+    totalStock: p.totalStock,
+    variantCount: p.variantCount,
+    variantId: p.variantId,
+    price,
+    comparePrice: compare,
+    isActive: p.isActive,
+    basePrice: price,
+    baseCompare: compare,
+    baseActive: p.isActive,
+  };
+}
+
+function isDirty(r: Row): boolean {
+  return (
+    r.variantId !== null &&
+    (r.price !== r.basePrice || r.comparePrice !== r.baseCompare || r.isActive !== r.baseActive)
+  );
+}
+
+type Kind = "brand" | "category" | "active" | "price";
+
+export default function BulkProductTable({
+  items,
+  brands,
+  categories,
+}: {
+  items: BulkProductRow[];
+  brands: Opt[];
+  categories: Opt[];
+}) {
+  const router = useRouter();
+  const submitLock = useRef(false);
+  const [rows, setRows] = useState<Row[]>(() => items.map(toRow));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // একসাথে বদলের ফর্ম
+  const [kind, setKind] = useState<Kind>("brand");
+  const [brandId, setBrandId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [activeValue, setActiveValue] = useState<"on" | "off">("on");
+  const [priceMode, setPriceMode] = useState<"percent" | "amount">("percent");
+  const [direction, setDirection] = useState<"up" | "down">("up");
+  const [priceValue, setPriceValue] = useState("");
+
+  const dirtyCount = rows.filter(isDirty).length;
+  const allSelected = rows.length > 0 && selected.size === rows.length;
+
+  // সার্ভার থেকে নতুন ডাটা এলে (refresh-এর পর) টেবিল নতুন করে সাজাই
+  useEffect(() => {
+    setRows(items.map(toRow));
+    setSelected(new Set());
+  }, [items]);
+
+  useEffect(() => {
+    if (dirtyCount === 0) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirtyCount]);
+
+  function update(id: string, patch: Partial<Row>) {
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  }
+
+  function toggleOne(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+  }
+
+  async function handleSave() {
+    if (submitLock.current || dirtyCount === 0) return;
+    submitLock.current = true;
+    setSaving(true);
+    setMessage(null);
+    setErrors({});
+
+    const changed = rows.filter(isDirty);
+    const payload = changed.map((r) => ({
+      productId: r.id,
+      variantId: r.variantId,
+      price: r.price,
+      comparePrice: r.comparePrice,
+      isActive: r.isActive,
+    }));
+
+    try {
+      const result = await saveBulkProductsAction(payload);
+      if (result.ok) {
+        const savedIds = new Set(changed.map((r) => r.id));
+        setRows((prev) =>
+          prev.map((r) =>
+            savedIds.has(r.id)
+              ? { ...r, basePrice: r.price, baseCompare: r.comparePrice, baseActive: r.isActive }
+              : r
+          )
+        );
+        setMessage({ type: "ok", text: `✅ ${result.saved}টা প্রোডাক্ট সংরক্ষণ হয়েছে।` });
+        router.refresh();
+      } else {
+        setMessage({ type: "error", text: result.message });
+        if (result.errors) setErrors(result.errors);
+      }
+    } catch {
+      setMessage({ type: "error", text: "সংযোগে সমস্যা হয়েছে। ইন্টারনেট দেখে আবার চেষ্টা করুন।" });
+    } finally {
+      submitLock.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function handleApply() {
+    if (submitLock.current || selected.size === 0) return;
+    if (dirtyCount > 0) {
+      setMessage({ type: "error", text: "আগে হলুদ সারির বদলগুলো সংরক্ষণ করুন, তারপর একসাথে বদল করুন।" });
+      return;
+    }
+
+    let action: Record<string, unknown>;
+    let label: string;
+    if (kind === "brand") {
+      if (!brandId) return setMessage({ type: "error", text: "ব্র্যান্ড বাছাই করুন।" });
+      action = { type: "brand", brandId };
+      label = "ব্র্যান্ড বদলাবেন";
+    } else if (kind === "category") {
+      if (!categoryId) return setMessage({ type: "error", text: "ক্যাটাগরি বাছাই করুন।" });
+      action = { type: "category", categoryId };
+      label = "ক্যাটাগরি বদলাবেন";
+    } else if (kind === "active") {
+      action = { type: "active", value: activeValue === "on" };
+      label = activeValue === "on" ? "চালু করবেন" : "বন্ধ করবেন";
+    } else {
+      if (!priceValue.trim()) return setMessage({ type: "error", text: "সংখ্যা লিখুন।" });
+      action = { type: "price", mode: priceMode, direction, value: priceValue };
+      label = `দাম ${priceValue}${priceMode === "percent" ? "%" : " টাকা"} ${
+        direction === "up" ? "বাড়াবেন" : "কমাবেন"
+      }`;
+    }
+
+    if (!window.confirm(`${selected.size}টা প্রোডাক্টে ${label}?`)) return;
+
+    submitLock.current = true;
+    setSaving(true);
+    setMessage(null);
+    try {
+      const result = await applyBulkProductAction({ ids: [...selected], action });
+      if (result.ok) {
+        const extra =
+          result.skipped > 0 ? ` বাদ গেছে ${result.skipped}টা (${result.skipReason})।` : "";
+        setMessage({ type: "ok", text: `✅ ${result.changed}টা বদলেছে।${extra}` });
+        router.refresh();
+      } else {
+        setMessage({ type: "error", text: result.message });
+      }
+    } catch {
+      setMessage({ type: "error", text: "সংযোগে সমস্যা হয়েছে। ইন্টারনেট দেখে আবার চেষ্টা করুন।" });
+    } finally {
+      submitLock.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      {message && (
+        <p
+          className={
+            message.type === "ok"
+              ? "mb-4 rounded-md bg-green-50 p-3 text-sm text-green-800"
+              : "mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700"
+          }
+        >
+          {message.text}
+        </p>
+      )}
+
+      {selected.size > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
+          <span className="font-medium">{selected.size}টা বাছাই করা</span>
+
+          <select
+            value={kind}
+            onChange={(e) => setKind(e.target.value as Kind)}
+            className={selectClass}
+          >
+            <option value="brand">ব্র্যান্ড বদল</option>
+            <option value="category">ক্যাটাগরি বদল</option>
+            <option value="active">চালু / বন্ধ</option>
+            <option value="price">দাম বাড়ানো / কমানো</option>
+          </select>
+
+          {kind === "brand" && (
+            <select value={brandId} onChange={(e) => setBrandId(e.target.value)} className={selectClass}>
+              <option value="">ব্র্যান্ড বাছাই করুন</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {kind === "category" && (
+            <select
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className={selectClass}
+            >
+              <option value="">ক্যাটাগরি বাছাই করুন</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {kind === "active" && (
+            <select
+              value={activeValue}
+              onChange={(e) => setActiveValue(e.target.value as "on" | "off")}
+              className={selectClass}
+            >
+              <option value="on">চালু করুন</option>
+              <option value="off">বন্ধ করুন</option>
+            </select>
+          )}
+
+          {kind === "price" && (
+            <>
+              <select
+                value={direction}
+                onChange={(e) => setDirection(e.target.value as "up" | "down")}
+                className={selectClass}
+              >
+                <option value="up">বাড়ান</option>
+                <option value="down">কমান</option>
+              </select>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={priceValue}
+                maxLength={10}
+                onChange={(e) => setPriceValue(e.target.value)}
+                placeholder="সংখ্যা"
+                className="w-24 rounded-md border border-gray-300 bg-white px-2 py-2 text-sm"
+              />
+              <select
+                value={priceMode}
+                onChange={(e) => setPriceMode(e.target.value as "percent" | "amount")}
+                className={selectClass}
+              >
+                <option value="percent">%</option>
+                <option value="amount">টাকা</option>
+              </select>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={handleApply}
+            disabled={saving}
+            className="rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:bg-gray-300"
+          >
+            প্রয়োগ করুন
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelected(new Set())}
+            className="text-gray-600 underline"
+          >
+            বাছাই বাতিল
+          </button>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table className="w-full min-w-[860px] text-left text-sm">
+          <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
+            <tr>
+              <th className="w-10 px-3 py-3">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAll}
+                  aria-label="সব বাছাই"
+                />
+              </th>
+              <th className="px-3 py-3 font-medium">প্রোডাক্ট</th>
+              <th className="px-3 py-3 font-medium">ব্র্যান্ড / ক্যাটাগরি</th>
+              <th className="px-3 py-3 font-medium">দাম (৳)</th>
+              <th className="px-3 py-3 font-medium">কাটা দাম (৳)</th>
+              <th className="px-3 py-3 font-medium">স্টক</th>
+              <th className="px-3 py-3 font-medium">চালু</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200">
+            {rows.map((r) => {
+              const dirty = isDirty(r);
+              return (
+                <tr key={r.id} className={dirty ? "bg-yellow-50" : undefined}>
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(r.id)}
+                      onChange={() => toggleOne(r.id)}
+                      aria-label={`${r.name} বাছাই`}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-3">
+                      {r.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={r.imageUrl}
+                          alt=""
+                          className="h-10 w-10 shrink-0 rounded border border-gray-200 object-cover"
+                        />
+                      ) : (
+                        <div className="h-10 w-10 shrink-0 rounded border border-dashed border-gray-300" />
+                      )}
+                      <Link href={`/admin/products/${r.id}`} className="font-medium hover:text-blue-600">
+                        {r.name}
+                      </Link>
+                    </div>
+                    {errors[r.id] && <p className="mt-1 text-xs text-red-600">{errors[r.id]}</p>}
+                  </td>
+                  <td className="px-3 py-2 text-gray-600">
+                    {r.brandName} / {r.categoryName}
+                  </td>
+                  {r.variantId === null ? (
+                    <td colSpan={2} className="px-3 py-2 text-xs text-gray-500">
+                      {r.variantCount}টা ভ্যারিয়ান্ট:{" "}
+                      <Link href={`/admin/products/${r.id}`} className="text-blue-600 underline">
+                        এডিট পেজে দাম বদলান
+                      </Link>
+                    </td>
+                  ) : (
+                    <>
+                      <td className="px-3 py-2">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={r.price}
+                          maxLength={11}
+                          onChange={(e) => update(r.id, { price: e.target.value })}
+                          className={inputClass}
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={r.comparePrice}
+                          maxLength={11}
+                          onChange={(e) => update(r.id, { comparePrice: e.target.value })}
+                          className={inputClass}
+                        />
+                      </td>
+                    </>
+                  )}
+                  <td
+                    className={r.totalStock <= 0 ? "px-3 py-2 font-medium text-red-600" : "px-3 py-2"}
+                  >
+                    {r.totalStock}
+                  </td>
+                  <td className="px-3 py-2">
+                    {r.variantId === null ? (
+                      <span className="text-xs text-gray-400">—</span>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        checked={r.isActive}
+                        onChange={(e) => update(r.id, { isActive: e.target.checked })}
+                        aria-label={`${r.name} চালু`}
+                      />
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="sticky bottom-0 z-20 -mx-4 -mb-5 mt-4 flex flex-wrap items-center gap-4 border-t border-gray-200 bg-white px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] lg:-mx-8 lg:px-8">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving || dirtyCount === 0}
+          className="rounded-md bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
+        >
+          {saving ? "অপেক্ষা করুন..." : `সংরক্ষণ করুন (${dirtyCount}টা বদল)`}
+        </button>
+        <p className="text-sm text-gray-500">
+          হলুদ সারিগুলো বদলানো হয়েছে। পেজ বদলানোর আগে সংরক্ষণ করুন।
+        </p>
+      </div>
+    </div>
+  );
+}
