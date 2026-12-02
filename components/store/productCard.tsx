@@ -40,9 +40,7 @@ export default function ProductCard({ product }: { product: ProductListItem }) {
             {product.brandName[0]}
           </span>
         )}
-        <span className="absolute left-2 top-2 rounded-md bg-brand-teal px-2 py-1 text-[11px] font-bold text-white">
-          {en.card.original}
-        </span>
+
         {discount > 0 && (
           <span className="absolute right-2 top-2 rounded-md bg-brand-orange px-2 py-1 text-[11px] font-bold text-brand-teal">
             {en.product.off(discount)}
