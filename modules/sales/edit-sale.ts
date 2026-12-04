@@ -65,12 +65,17 @@ export async function editSale(
         for (const vid of allIds) {
           const v = await tx.productVariant.findUnique({
             where: { id: vid },
-            include: { product: { select: { name: true, isActive: true } } },
+            include: {
+              product: {
+                select: { name: true, memoName: true, isActive: true },
+              },
+            },
           });
           if (!v) throw new EditError("একটি পণ্য পাওয়া যায়নি।");
 
           const label = variantLabel(v);
-          const freshName = label ? `${v.product.name} (${label})` : v.product.name;
+          const baseName = v.product.memoName || v.product.name;
+          const freshName = label ? `${baseName} (${label})` : baseName;
 
           const old = oldMap.get(vid);
           const wanted = newMap.get(vid);

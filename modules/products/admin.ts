@@ -40,6 +40,7 @@ export type AdminVariant = {
 export type AdminProductDetail = {
   id: string;
   name: string;
+  memoName: string | null;
   slug: string;
   description: string;
   model: string | null;
@@ -75,6 +76,7 @@ export async function getAdminProducts(params: {
   const q = params.q?.trim();
   if (q) {
     where.OR = [
+      { memoName: { contains: q, mode: "insensitive" } },
       { name: { contains: q, mode: "insensitive" } },
       { slug: { contains: q, mode: "insensitive" } },
       { model: { contains: q, mode: "insensitive" } },
@@ -139,6 +141,7 @@ export async function getAdminProduct(
     id: p.id,
     name: p.name,
     slug: p.slug,
+    memoName: p.memoName,
     description: p.description,
     model: p.model,
     categoryId: p.categoryId,

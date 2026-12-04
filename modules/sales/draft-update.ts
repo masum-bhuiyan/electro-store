@@ -112,12 +112,17 @@ export async function updateDraft(
         for (const vid of allIds) {
           const v = await tx.productVariant.findUnique({
             where: { id: vid },
-            include: { product: { select: { name: true, isActive: true } } },
+            include: {
+              product: {
+                select: { name: true, memoName: true, isActive: true },
+              },
+            },
           });
           if (!v) throw new UpdateError("একটি পণ্য পাওয়া যায়নি।");
 
           const label = variantLabel(v);
-          const name = label ? `${v.product.name} (${label})` : v.product.name;
+          const baseName = v.product.memoName || v.product.name;
+          const name = label ? `${baseName} (${label})` : baseName;
 
           const before = oldQty.get(vid) ?? 0;
           const wanted = newItemMap.get(vid);

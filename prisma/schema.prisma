@@ -105,6 +105,8 @@ model Brand {
 model Product {
   id             String           @id @default(cuid())
   name           String
+  // অ্যাডমিন ও মেমোর ছোট নাম। খালি হলে name-ই দেখাবে
+  memoName       String?
   slug           String           @unique
   description    String
   model          String?

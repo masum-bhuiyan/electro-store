@@ -12,9 +12,12 @@ import type {
   CatalogOptions,
 } from "@/modules/products/admin";
 import ImageUploader from "@/components/admin/imageUploader";
+import { getProductListUrl } from "@/components/admin/productListMemory";
+import UnsavedGuard from "@/components/admin/unsavedGuard";
 
 type FormState = {
   name: string;
+  memoName: string;
   slug: string;
   description: string;
   model: string;
@@ -127,6 +130,7 @@ export default function ProductForm({
 
   const [form, setForm] = useState<FormState>({
     name: initial?.name ?? "",
+    memoName: initial?.memoName ?? "",
     slug: initial?.slug ?? "",
     description: initial?.description ?? "",
     model: initial?.model ?? "",
@@ -262,6 +266,10 @@ export default function ProductForm({
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const snapshot = JSON.stringify([form, variants, specs]);
+  const [savedSnapshot] = useState(snapshot);
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (submitLock.current) return;
@@ -273,6 +281,7 @@ export default function ProductForm({
 
     const payload = {
       name: form.name,
+      memoName: form.memoName,     
       slug: form.slug,
       description: form.description,
       model: form.model,
@@ -309,7 +318,9 @@ export default function ProductForm({
       if (result.ok) {
         // সফল হলে তালা খুলি না, যাতে পেজ বদলানোর ফাঁকে দ্বিতীয়বার সেভ না হয়
         navigated = true;
-        router.push("/admin/products?saved=1");
+                router.push(
+          mode === "edit" ? getProductListUrl(true) : "/admin/products?saved=1"
+        );
         return;
       }
 
@@ -326,7 +337,7 @@ export default function ProductForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-8">
       <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-5">
         <h2 className="text-lg font-bold">মূল তথ্য</h2>
 
@@ -336,6 +347,19 @@ export default function ProductForm({
             value={form.name}
             maxLength={150}
             onChange={(e) => handleNameChange(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+                <Field
+          label="মেমো নাম (ছোট নাম, ঐচ্ছিক)"
+          error={errors.memoName}
+          hint="অ্যাডমিন, POS ও মেমোতে দেখাবে। খালি রাখলে উপরের নামই দেখাবে।"
+        >
+          <input
+            type="text"
+            value={form.memoName}
+            maxLength={80}
+            onChange={(e) => setField("memoName", e.target.value)}
             className={inputClass}
           />
         </Field>
@@ -728,7 +752,14 @@ export default function ProductForm({
         >
           {saving ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
         </button>
-        <Link href="/admin/products" className="text-sm text-gray-500 underline">
+        <Link
+          href="/admin/products"
+          onClick={(e) => {
+            e.preventDefault();
+            router.push(getProductListUrl(false));
+          }}
+          className="text-sm text-gray-500 underline"
+        >
           বাতিল
         </Link>
         {mode === "edit" && initial && (
@@ -742,6 +773,13 @@ export default function ProductForm({
           </a>
         )}
       </div>
+            <UnsavedGuard
+        dirty={snapshot !== savedSnapshot}
+        onSave={() => formRef.current?.requestSubmit()}
+        resolveHref={(href) =>
+          href === "/admin/products" ? getProductListUrl(false) : href
+        }
+      />
     </form>
   );
 }

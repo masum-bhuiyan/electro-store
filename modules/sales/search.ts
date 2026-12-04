@@ -35,13 +35,20 @@ export async function getSaleCatalog(
     orderBy: [{ product: { name: "asc" } }, { sku: "asc" }],
     take: CATALOG_LIMIT,
     include: {
-      product: { select: { name: true, brand: { select: { name: true } } } },
+      product: {
+        select: {
+          name: true,
+          memoName: true,
+          brand: { select: { name: true } },
+        },
+      },
     },
   });
 
   return rows.map((v) => {
     const label = variantLabel(v);
-    const name = label ? `${v.product.name} (${label})` : v.product.name;
+    const baseName = v.product.memoName || v.product.name;
+    const name = label ? `${baseName} (${label})` : baseName;
     return {
       id: v.id,
       name,
@@ -50,7 +57,7 @@ export async function getSaleCatalog(
       stock: v.stock,
       price: Number(v.price),
       costPrice: includeCost && v.costPrice ? Number(v.costPrice) : null,
-      search: `${name} ${v.sku} ${v.barcode ?? ""} ${v.product.brand.name}`.toLowerCase(),
+      search: `${name} ${v.product.name} ${v.sku} ${v.barcode ?? ""} ${v.product.brand.name}`.toLowerCase(),
     };
   });
 }

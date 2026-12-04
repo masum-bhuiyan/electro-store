@@ -35,6 +35,7 @@ function toFailure(e: unknown): Extract<MutationResult, { ok: false }> {
 function productFields(data: ProductInput) {
   return {
     name: data.name,
+    memoName: data.memoName,
     slug: data.slug,
     description: data.description,
     model: data.model,

@@ -14,6 +14,7 @@ export type VariantInput = {
 
 export type ProductInput = {
   name: string;
+  memoName: string | null;
   slug: string;
   description: string;
   model: string | null;
@@ -70,6 +71,10 @@ export function validateProduct(input: unknown): ProductValidation {
   const name = str(raw.name);
   if (name.length < 2 || name.length > 150) {
     errors.name = "নাম ২ থেকে ১৫০ অক্ষরের মধ্যে লিখুন";
+  }
+    const memoText = str(raw.memoName);
+  if (memoText.length > 80) {
+    errors.memoName = "মেমো নাম ৮০ অক্ষরের বেশি হতে পারবে না";
   }
 
   const slug = str(raw.slug).toLowerCase();
@@ -253,6 +258,7 @@ export function validateProduct(input: unknown): ProductValidation {
     ok: true,
     data: {
       name,
+      memoName: memoText || null,
       slug,
       description,
       model: modelText || null,
