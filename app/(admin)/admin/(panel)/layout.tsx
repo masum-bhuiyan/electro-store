@@ -44,6 +44,14 @@ export default async function PanelLayout({
       ],
       show: [can("purchase.manage"), can("purchase.manage")],
     },
+        {
+      title: "ফেরত",
+      items: [
+        { label: "বিক্রয় ফেরত", href: "/admin/returns/sale" },
+        { label: "ক্রয় ফেরত", href: "/admin/returns/purchase" },
+      ],
+      show: [can("pos.sell"), can("purchase.manage")],
+    },
     {
       title: "ক্রেতা",
       items: [{ label: "ক্রেতা", href: "/admin/customers" }],
