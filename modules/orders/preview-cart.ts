@@ -1,6 +1,10 @@
 import { toWholesale, type WholesaleData } from "@/lib/wholesale";
 import { prisma } from "@/lib/prisma";
+import { variantLabel } from "@/lib/variant-label";
 import type { CartLineInput } from "./validation";
+
+// পুরোনো import (search.ts) যাতে না ভাঙে, তাই এখান থেকেও পাওয়া যাবে
+export { variantLabel };
 
 export type PreviewLine = {
   variantId: string;
@@ -18,14 +22,6 @@ export type CartPreview = {
   // যেসব ভ্যারিয়ান্ট আর কেনা যায় না (প্রোডাক্ট বন্ধ বা মুছে ফেলা)
   missing: string[];
 };
-
-export function variantLabel(v: {
-  color: string | null;
-  storage: string | null;
-  sku: string;
-}): string {
-  return [v.color, v.storage].filter(Boolean).join(" / ") || v.sku;
-}
 
 export async function previewCart(items: CartLineInput[]): Promise<CartPreview> {
   const variants = await prisma.productVariant.findMany({

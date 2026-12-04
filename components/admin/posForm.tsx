@@ -675,7 +675,6 @@ export default function PosForm({
                 >
                   <span>
                     {r.name}
-                    <span className="ml-2 text-xs text-gray-500">{r.sku}</span>
                   </span>
                   <span className="shrink-0 text-xs text-gray-500">
                     {r.stock < 1 ? "স্টক নেই" : `স্টক ${r.stock}`} ·{" "}
