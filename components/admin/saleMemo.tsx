@@ -17,8 +17,10 @@ export type MemoData = {
   due: number;
   payMethodLabel: string;
   note: string | null;
-    // সংশোধন করা বিক্রয় হলে true
+  // সংশোধন করা বিক্রয় হলে true
   revised?: boolean;
+  // ড্রাফট হলে true
+  draft?: boolean;
 };
 
 function taka(n: number): string {
@@ -26,55 +28,71 @@ function taka(n: number): string {
 }
 
 export default function SaleMemo({ data }: { data: MemoData }) {
-  return (
-    <div className="text-sm text-black">
-            <ShopHeader />
+  const totalQty = data.items.reduce((sum, i) => sum + i.quantity, 0);
 
-      <div className="mt-4 flex flex-wrap justify-between gap-4">
-        <div>
-          <p className="text-xs text-gray-600">ক্রেতা</p>
-          <p className="font-bold">{data.customerName ?? "Walk-in ক্রেতা"}</p>
-          {data.customerPhone && <p>{data.customerPhone}</p>}
-          {data.customerTypeText && (
-            <p className="text-xs text-gray-600">{data.customerTypeText}</p>
-          )}
+  return (
+    <div className="text-[11px] leading-snug text-black">
+      {/* হেডার A5-এ মানানোর জন্য ছোট করা */}
+      <div style={{ zoom: 0.72 }}>
+        <ShopHeader />
+      </div>
+
+      <div className="mt-2 flex justify-between gap-3 border-b border-black pb-2">
+        <div className="min-w-0">
+          <p>
+            ক্রেতা: <span className="font-bold">{data.customerName ?? "Walk-in ক্রেতা"}</span>
+          </p>
+          {data.customerPhone && <p>মোবাইল: {data.customerPhone}</p>}
+          {data.customerTypeText && <p>ধরন: {data.customerTypeText}</p>}
         </div>
-        <div className="text-right">
-          <p className="text-xs text-gray-600">মেমো নং</p>
-          <p className="font-mono font-bold">{data.saleNumber ?? "কনফার্মের পর"}</p>
+        <div className="shrink-0 text-right">
+          <p>
+            মেমো নং:{" "}
+            <span className="font-mono font-bold">{data.saleNumber ?? "কনফার্মের পর"}</span>
+          </p>
           <p>{data.dateText}</p>
-                    {data.revised && (
-            <p className="text-xs font-bold text-gray-700">সংশোধিত</p>
-          )}
+          {data.revised && <p className="font-bold">সংশোধিত</p>}
+          {data.draft && <p className="font-bold">ড্রাফট (এখনো কনফার্ম হয়নি)</p>}
         </div>
       </div>
 
-      <table className="mt-4 w-full border-collapse text-left">
+      <table className="mt-2 w-full border-collapse text-left">
         <thead>
-          <tr className="border-y border-black">
-            <th className="py-2 pr-2">#</th>
-            <th className="py-2">পণ্য</th>
-            <th className="py-2 text-right">পরিমাণ</th>
-            <th className="py-2 text-right">দাম</th>
-            <th className="py-2 text-right">মোট</th>
+          <tr className="border-b border-black">
+            <th className="w-5 py-1 pr-1">#</th>
+            <th className="py-1">পণ্য</th>
+            <th className="py-1 pl-1 text-right">পরিমাণ</th>
+            <th className="py-1 pl-2 text-right">দাম</th>
+            <th className="py-1 pl-2 text-right">মোট</th>
           </tr>
         </thead>
         <tbody>
           {data.items.map((i, idx) => (
-            <tr key={idx} className="border-b border-gray-300">
-              <td className="py-2 pr-2">{idx + 1}</td>
-              <td className="py-2">{i.name}</td>
-              <td className="py-2 text-right">{i.quantity}</td>
-              <td className="py-2 text-right">{taka(i.unitPrice)}</td>
-              <td className="py-2 text-right">{taka(i.quantity * i.unitPrice)}</td>
+            <tr key={idx} className="break-inside-avoid border-b border-gray-300 align-top">
+              <td className="py-1 pr-1">{idx + 1}</td>
+              <td className="py-1">{i.name}</td>
+              <td className="py-1 pl-1 text-right">{i.quantity}</td>
+              <td className="whitespace-nowrap py-1 pl-2 text-right">{taka(i.unitPrice)}</td>
+              <td className="whitespace-nowrap py-1 pl-2 text-right">
+                {taka(i.quantity * i.unitPrice)}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <div className="keep-together mt-4 flex items-center justify-between gap-6">
-        <div>{data.due <= 0 && <PaidSeal />}</div>
-        <div className="w-64 space-y-1">
+      <div className="mt-2 flex break-inside-avoid items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p>
+            মোট পণ্য: {data.items.length}টি (পরিমাণ {totalQty})
+          </p>
+          {!data.draft && data.due <= 0 && (
+            <div style={{ zoom: 0.65 }}>
+              <PaidSeal />
+            </div>
+          )}
+        </div>
+        <div className="w-48 shrink-0">
           {data.extraDiscount > 0 && (
             <>
               <p className="flex justify-between">
@@ -87,38 +105,33 @@ export default function SaleMemo({ data }: { data: MemoData }) {
               </p>
             </>
           )}
-          <p className="flex justify-between">
+          <p className="flex justify-between text-[13px] font-bold">
             <span>সর্বমোট</span>
-            <span className="font-bold">{taka(data.total)}</span>
+            <span>{taka(data.total)}</span>
           </p>
           <p className="flex justify-between">
             <span>পরিশোধ ({data.payMethodLabel})</span>
             <span>{taka(data.paid)}</span>
           </p>
-          <p className="flex justify-between border-t border-black pt-1 font-bold">
+          <p className="flex justify-between border-t border-black font-bold">
             <span>বাকি</span>
             <span>{taka(data.due)}</span>
           </p>
         </div>
       </div>
 
-      {data.note && (
-        <p className="mt-4 whitespace-pre-line text-xs">নোট: {data.note}</p>
-      )}
+      {data.note && <p className="mt-2 whitespace-pre-line">নোট: {data.note}</p>}
 
-      <div className="keep-together mt-16 flex justify-between text-xs">
-        <span className="border-t border-black px-6 pt-1">ক্রেতার স্বাক্ষর</span>
-        <span className="border-t border-black px-6 pt-1">বিক্রেতার স্বাক্ষর</span>
-      </div>
-      <div className="mt-6 text-center">
-        <p className="text-sm font-medium">আমাদের উপর আস্থা রাখার জন্য ধন্যবাদ।</p>
-        <p className="mt-1 text-xs text-gray-700">
-          কোনো সমস্যা হলে নির্দ্বিধায় ফোন বা WhatsApp করুন: {SHOP_PHONE}।
-          আপনার সন্তুষ্টিই আমাদের সাফল্য।
-        </p>
-        <p className="mt-1 text-xs font-semibold tracking-wide text-gray-800">
-          Original Tools. Honest Price.
-        </p>
+      <div className="break-inside-avoid">
+        <div className="flex justify-between pt-10">
+          <span className="border-t border-black px-4 pt-0.5">ক্রেতার স্বাক্ষর</span>
+          <span className="border-t border-black px-4 pt-0.5">বিক্রেতার স্বাক্ষর</span>
+        </div>
+        <div className="mt-3 text-center text-[10px]">
+          <p className="font-medium">আমাদের উপর আস্থা রাখার জন্য ধন্যবাদ।</p>
+          <p>কোনো সমস্যা হলে ফোন বা WhatsApp করুন: {SHOP_PHONE}</p>
+          <p className="font-semibold tracking-wide">Original Tools. Honest Price.</p>
+        </div>
       </div>
     </div>
   );
