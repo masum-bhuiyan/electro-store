@@ -49,9 +49,12 @@ export async function changeOrderStatus(
             "অন্য কেউ এই অর্ডারটি এইমাত্র বদলেছে। পেজ রিফ্রেশ করে দেখুন।"
           );
         }
+        // স্টক কমে কনফার্ম করলে, ফেরত আসে কনফার্মের পরে বাতিল হলে।
+        // PENDING থেকে বাতিল হলে স্টক কাটাই হয়নি
+        const confirming = next === "CONFIRMED";
+        const restoring = next === "CANCELLED" && order.status !== "PENDING";
 
-        // বাতিল হলে পণ্যগুলো স্টকে ফেরত
-        if (next === "CANCELLED") {
+        if (confirming || restoring) {
           const qtyByVariant = new Map<string, number>();
           for (const item of order.items) {
             qtyByVariant.set(
@@ -60,26 +63,44 @@ export async function changeOrderStatus(
             );
           }
 
-          // আইডি অনুযায়ী সাজিয়ে কাজ করি, যাতে দুটো কাজ একে অপরকে আটকে না দেয়
+          // আইডি অনুযায়ী সাজিয়ে কাজ করি, ডেডলক এড়াতে
           const lines = [...qtyByVariant.entries()].sort((a, b) =>
             a[0] < b[0] ? -1 : 1
           );
 
           for (const [variantId, quantity] of lines) {
-            await tx.productVariant.update({
-              where: { id: variantId },
-              data: { stock: { increment: quantity } },
-            });
+            if (confirming) {
+              const dec = await tx.productVariant.updateMany({
+                where: { id: variantId, stock: { gte: quantity } },
+                data: { stock: { decrement: quantity } },
+              });
+              if (dec.count !== 1) {
+                const v = await tx.productVariant.findUnique({
+                  where: { id: variantId },
+                  select: { stock: true, product: { select: { name: true } } },
+                });
+                throw new StatusError(
+                  `"${v?.product.name ?? "পণ্য"}": লাগবে ${quantity}টি, স্টকে আছে ${v?.stock ?? 0}টি। আগে স্টক তুলুন।`
+                );
+              }
+            } else {
+              await tx.productVariant.update({
+                where: { id: variantId },
+                data: { stock: { increment: quantity } },
+              });
+            }
+
             await tx.stockMovement.create({
               data: {
                 variantId,
-                change: quantity,
-                reason: "RETURN",
-                note: `Cancelled ${order.orderNumber}`,
+                change: confirming ? -quantity : quantity,
+                reason: confirming ? "SALE" : "RETURN",
+                note: `${confirming ? "Order" : "Cancelled"} ${order.orderNumber}`,
               },
             });
           }
         }
+
       },
       { maxWait: 5000, timeout: 15000 }
     );

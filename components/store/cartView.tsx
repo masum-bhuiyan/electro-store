@@ -6,6 +6,8 @@ import { buttonClass } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { imageUrl, isAllowedImageUrl } from "@/lib/images";
 import { en } from "@/lib/messages";
+import QtyInput from "@/components/store/qtyInput";
+import { itemUnitPrice } from "@/lib/cart-store";
 import {
   clearCart,
   MAX_PER_ITEM,
@@ -43,8 +45,8 @@ export default function CartView() {
       <div className="lg:col-span-2">
         <ul className="divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white">
           {items.map((item) => {
-            const limit = Math.min(item.stock, MAX_PER_ITEM);
-            const atMax = item.quantity >= limit;
+            const atMax = item.quantity >= MAX_PER_ITEM;
+            const unit = itemUnitPrice(item);
             // localStorage-এর লিংক অবিশ্বাস্য হতে পারে, তাই যাচাই করে দেখাই
             const img =
               item.image && isAllowedImageUrl(item.image) ? item.image : null;
@@ -84,7 +86,7 @@ export default function CartView() {
                     <p className="mt-0.5 text-sm text-gray-600">{item.variantLabel}</p>
                   )}
                   <p className="mt-1 text-sm font-semibold text-brand-teal">
-                    {formatPrice(item.price)}
+                   {formatPrice(unit)}
                   </p>
 
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -97,12 +99,7 @@ export default function CartView() {
                       >
                         −
                       </button>
-                      <span
-                        className="min-w-10 text-center text-sm font-bold text-brand-teal"
-                        aria-live="polite"
-                      >
-                        {item.quantity}
-                      </span>
+                      <QtyInput variantId={item.variantId} quantity={item.quantity} />
                       <button
                         type="button"
                         aria-label={en.cart.increase}
@@ -115,7 +112,7 @@ export default function CartView() {
                     </div>
 
                     <span className="font-bold text-brand-teal">
-                      {formatPrice(item.price * item.quantity)}
+                      {formatPrice(unit * item.quantity)}
                     </span>
 
                     <button

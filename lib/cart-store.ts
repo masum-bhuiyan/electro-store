@@ -1,27 +1,37 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { unitPriceFor, type WholesaleData } from "@/lib/wholesale";
 
 export type CartItem = {
   variantId: string;
   slug: string;
   name: string;
   variantLabel: string;
+  // সাধারণ (খুচরা) দাম
   price: number;
   stock: number;
   image?: string; // ছবির লিংক (ঐচ্ছিক, তাই পুরোনো কার্টও চলবে)
+  wholesale?: WholesaleData;
   quantity: number;
 };
 
 const STORAGE_KEY = "electro-cart-v1";
-// একটা আইটেম সর্বোচ্চ কয়টা কেনা যাবে
-export const MAX_PER_ITEM = 10;
+// কার্যত সীমা নেই: আসল সীমা হলো স্টক
+export const MAX_PER_ITEM = 100000;
 
 const EMPTY: CartItem[] = [];
 let cart: CartItem[] = EMPTY;
 let loaded = false;
 let listeningStorage = false;
 const listeners = new Set<() => void>();
+
+// এই পরিমাণে প্রতিটার দাম
+export function itemUnitPrice(item: CartItem): number {
+  return item.wholesale
+    ? unitPriceFor(item.price, item.wholesale, item.quantity)
+    : item.price;
+}
 
 // localStorage-এর ডাটা ভুল বা নষ্ট হতে পারে, তাই প্রতিটা আইটেম যাচাই করি
 function isValidItem(x: unknown): x is CartItem {
@@ -35,6 +45,8 @@ function isValidItem(x: unknown): x is CartItem {
     typeof i.price === "number" &&
     typeof i.stock === "number" &&
     (i.image === undefined || typeof i.image === "string") &&
+    (i.wholesale === undefined ||
+      (typeof i.wholesale === "object" && i.wholesale !== null)) &&
     typeof i.quantity === "number" &&
     i.quantity > 0
   );
@@ -99,7 +111,7 @@ function getServerSnapshot(): CartItem[] {
 }
 
 function clampQty(quantity: number, stock: number): number {
-  return Math.max(0, Math.min(quantity, stock, MAX_PER_ITEM));
+  return Math.max(0, Math.min(Math.floor(quantity), stock, MAX_PER_ITEM));
 }
 
 export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1) {
@@ -147,7 +159,10 @@ export function clearCart() {
 export function useCart() {
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const count = items.reduce((sum, i) => sum + i.quantity, 0);
-  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const subtotal = items.reduce(
+    (sum, i) => sum + itemUnitPrice(i) * i.quantity,
+    0
+  );
   return { items, count, subtotal };
 }
 
@@ -164,7 +179,12 @@ export function useHydrated(): boolean {
 
 // সার্ভারের আসল দাম ও স্টক দিয়ে কার্ট ঠিক করে; যা আর পাওয়া যায় না তা সরিয়ে দেয়
 export function syncCartWithServer(
-  fresh: { variantId: string; price: number; stock: number }[],
+  fresh: {
+    variantId: string;
+    price: number;
+    stock: number;
+    wholesale?: WholesaleData;
+  }[],
   missingIds: string[]
 ) {
   const freshById = new Map(fresh.map((f) => [f.variantId, f]));
@@ -178,6 +198,7 @@ export function syncCartWithServer(
         ...i,
         price: f.price,
         stock: f.stock,
+        wholesale: f.wholesale ?? i.wholesale,
         quantity: clampQty(i.quantity, f.stock),
       };
     })

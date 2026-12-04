@@ -1,3 +1,4 @@
+import { toWholesale, type WholesaleData } from "@/lib/wholesale";
 import { prisma } from "@/lib/prisma";
 import type { CartLineInput } from "./validation";
 
@@ -7,6 +8,7 @@ export type PreviewLine = {
   name: string;
   variantLabel: string;
   price: number;
+  wholesale: WholesaleData;
   stock: number;
   requested: number;
 };
@@ -50,6 +52,7 @@ export async function previewCart(items: CartLineInput[]): Promise<CartPreview> 
       name: v.product.name,
       variantLabel: variantLabel(v),
       price: Number(v.price),
+      wholesale: toWholesale(v),
       stock: v.stock,
       requested: item.quantity,
     });

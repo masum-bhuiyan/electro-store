@@ -8,6 +8,8 @@ import { getCartSuggestionsAction } from "@/app/(store)/cart/actions";
 import { buttonClass } from "@/components/ui/button";
 import Icon from "@/components/ui/icon";
 import { closeCartDrawer, useCartDrawerOpen } from "@/lib/cart-drawer";
+import QtyInput from "@/components/store/qtyInput";
+import { itemUnitPrice } from "@/lib/cart-store";
 import {
   addToCart,
   MAX_PER_ITEM,
@@ -201,8 +203,8 @@ export default function CartDrawer() {
           ) : (
             <ul className="divide-y divide-gray-200 px-5">
               {items.map((item) => {
-                const limit = Math.min(item.stock, MAX_PER_ITEM);
-                const atMax = item.quantity >= limit;
+                const atMax = item.quantity >= MAX_PER_ITEM;
+                const unit = itemUnitPrice(item);
                 return (
                   <li key={item.variantId} className="flex gap-3 py-4">
                     <Thumb src={safeImage(item.image)} name={item.name} size={72} />
@@ -240,12 +242,7 @@ export default function CartDrawer() {
                           >
                             −
                           </button>
-                          <span
-                            className="min-w-8 text-center text-sm font-bold text-brand-teal"
-                            aria-live="polite"
-                          >
-                            {item.quantity}
-                          </span>
+                          <QtyInput variantId={item.variantId} quantity={item.quantity} />
                           <button
                             type="button"
                             aria-label={en.cart.increase}
@@ -257,7 +254,7 @@ export default function CartDrawer() {
                           </button>
                         </div>
                         <span className="font-bold text-brand-teal">
-                          {formatPrice(item.price * item.quantity)}
+                          {formatPrice(unit * item.quantity)}
                         </span>
                       </div>
 

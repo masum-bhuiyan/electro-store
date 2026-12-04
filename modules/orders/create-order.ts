@@ -1,3 +1,4 @@
+import { toWholesale, unitPriceFor } from "@/lib/wholesale";
 import { randomInt } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -118,10 +119,20 @@ export async function createOrder(params: {
                 "কার্টের একটি পণ্য আর পাওয়া যায় না। কার্ট দেখে আবার চেষ্টা করুন।"
               );
             }
+            if (v.stock <= 0) {
+              throw new OrderError(
+                "OUT_OF_STOCK",
+                `"${v.product.name}" এখন স্টকে নেই।`
+              );
+            }
             return {
               variantId: v.id,
               name: `${v.product.name} (${variantLabel(v)})`,
-              unitPrice: v.price,
+              // পরিমাণ অনুযায়ী পাইকারি দাম, সার্ভারে হিসাব
+              unitPrice: new Prisma.Decimal(
+                unitPriceFor(Number(v.price), toWholesale(v), item.quantity)
+              ),
+              listPrice: v.price,
               unitCost: v.costPrice,
               quantity: item.quantity,
             };
@@ -166,7 +177,7 @@ export async function createOrder(params: {
                 variantId: l.variantId,
                 name: l.name,
                 unitPrice: l.unitPrice,
-                listPrice: l.unitPrice,
+                listPrice: l.listPrice,
                 unitCost: l.unitCost,
                 quantity: l.quantity,
               })),
@@ -174,28 +185,6 @@ export async function createOrder(params: {
           },
           select: { orderNumber: true, total: true },
         });
-
-        // ৪. স্টক কমানো (স্টক যথেষ্ট থাকলেই) ও ইতিহাস লেখা
-        for (const l of lines) {
-          const result = await tx.productVariant.updateMany({
-            where: { id: l.variantId, stock: { gte: l.quantity } },
-            data: { stock: { decrement: l.quantity } },
-          });
-          if (result.count !== 1) {
-            throw new OrderError(
-              "OUT_OF_STOCK",
-              `"${l.name}" এর স্টক যথেষ্ট নেই। কার্ট দেখে আবার চেষ্টা করুন।`
-            );
-          }
-          await tx.stockMovement.create({
-            data: {
-              variantId: l.variantId,
-              change: -l.quantity,
-              reason: "SALE",
-              note: `Order ${orderNumber}`,
-            },
-          });
-        }
 
         return created;
       },

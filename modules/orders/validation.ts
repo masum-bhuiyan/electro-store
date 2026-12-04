@@ -1,7 +1,7 @@
 import { isZone, type Zone } from "@/lib/shipping";
 
 // lib/cart-store.ts-এর MAX_PER_ITEM-এর সাথে একই রাখতে হবে
-export const MAX_QTY_PER_ITEM = 10;
+export const MAX_QTY_PER_ITEM = 100000;
 
 export type CartLineInput = { variantId: string; quantity: number };
 

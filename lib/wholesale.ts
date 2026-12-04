@@ -81,3 +81,21 @@ export function unitPriceFor(price: number, v: WholesaleData, qty: number) {
     price
   );
 }
+type DbWholesale = {
+  wholesaleQty1: number | null;
+  wholesalePrice1: { toString(): string } | null;
+  wholesaleQty2: number | null;
+  wholesalePrice2: { toString(): string } | null;
+};
+
+// database-এর Decimal থেকে সাধারণ সংখ্যা
+export function toWholesale(v: DbWholesale): WholesaleData {
+  const num = (x: { toString(): string } | null) =>
+    x === null ? null : Number(x.toString());
+  return {
+    wholesaleQty1: v.wholesaleQty1,
+    wholesalePrice1: num(v.wholesalePrice1),
+    wholesaleQty2: v.wholesaleQty2,
+    wholesalePrice2: num(v.wholesalePrice2),
+  };
+}

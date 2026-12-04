@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import type { WholesaleData } from "@/lib/wholesale";
 
 export type ProductListItem = {
   id: string;
@@ -143,7 +144,7 @@ export async function getFilterOptions() {
 
   return { categories, brands };
 }
-export type ProductVariantItem = {
+export type ProductVariantItem = WholesaleData & {
   id: string;
   sku: string;
   color: string | null;
@@ -210,6 +211,10 @@ export const getProductBySlug = cache(
         price: Number(v.price),
         comparePrice: v.comparePrice ? Number(v.comparePrice) : null,
         stock: v.stock,
+        wholesaleQty1: v.wholesaleQty1,
+        wholesalePrice1: v.wholesalePrice1 ? Number(v.wholesalePrice1) : null,
+        wholesaleQty2: v.wholesaleQty2,
+        wholesalePrice2: v.wholesalePrice2 ? Number(v.wholesalePrice2) : null,
       })),
     };
   }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/button";
+import { unitPriceFor } from "@/lib/wholesale";
 import {
   clearCart,
   MAX_PER_ITEM,
@@ -121,9 +122,6 @@ export default function CheckoutView() {
           } else if (f.stock <= 0) {
             found.push(en.checkout.outOfStock(item.name));
           } else {
-            if (item.quantity > Math.min(f.stock, MAX_PER_ITEM)) {
-              found.push(en.checkout.reduced(item.name, f.stock));
-            }
             if (f.price !== item.price) {
               found.push(en.checkout.priceChanged(item.name, formatPrice(f.price)));
             }
@@ -139,6 +137,7 @@ export default function CheckoutView() {
               variantId: l.variantId,
               price: l.price,
               stock: l.stock,
+              wholesale: l.wholesale,
             })),
             result.missing
           );
@@ -156,10 +155,15 @@ export default function CheckoutView() {
   // যা সত্যিই কেনা যাবে: সার্ভারের দাম, আর সংখ্যা স্টকের মধ্যে আটকানো
   const buyLines = preview
     ? preview.lines
-        .map((l) => ({
-          ...l,
-          quantity: Math.min(l.requested, l.stock, MAX_PER_ITEM),
-        }))
+        .map((l) => {
+          const quantity =
+            l.stock > 0 ? Math.min(l.requested, MAX_PER_ITEM) : 0;
+          return {
+            ...l,
+            quantity,
+            price: unitPriceFor(l.price, l.wholesale, quantity),
+          };
+        })
         .filter((l) => l.quantity > 0)
     : [];
 
