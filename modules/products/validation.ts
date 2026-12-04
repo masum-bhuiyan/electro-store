@@ -1,5 +1,6 @@
+import { parseWholesale, type WholesaleData } from "@/lib/wholesale";
 import { isAllowedImageUrl } from "@/lib/images";
-export type VariantInput = {
+export type VariantInput = WholesaleData & {
   id: string | null;
   sku: string;
   barcode: string | null;
@@ -219,6 +220,10 @@ export function validateProduct(input: unknown): ProductValidation {
           errors[p + "comparePrice"] = "কাটা দাম বর্তমান দামের চেয়ে বেশি হতে হবে";
         }
       }
+            const wholesale = parseWholesale(price, r);
+      for (const [field, message] of Object.entries(wholesale.errors)) {
+        errors[p + field] = message;
+      }
 
       let costPrice: number | null = null;
       if (!isBlank(r.costPrice)) {
@@ -244,6 +249,7 @@ export function validateProduct(input: unknown): ProductValidation {
         storage: storage || null,
         price: price ?? 0,
         comparePrice,
+        ...wholesale.data,
         costPrice,
         stock,
       });

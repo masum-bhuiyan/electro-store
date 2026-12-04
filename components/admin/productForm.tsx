@@ -39,6 +39,10 @@ type VariantRow = {
   price: string;
   comparePrice: string;
   costPrice: string;
+  wholesaleQty1: string;
+  wholesalePrice1: string;
+  wholesaleQty2: string;
+  wholesalePrice2: string;
   stock: string;
   currentStock: number | null;
 };
@@ -50,6 +54,10 @@ type VariantTextField =
   | "storage"
   | "price"
   | "comparePrice"
+  | "wholesaleQty1"
+  | "wholesalePrice1"
+  | "wholesaleQty2"
+  | "wholesalePrice2"
   | "costPrice"
   | "stock";
 
@@ -77,6 +85,10 @@ function emptyVariant(key: string): VariantRow {
     price: "",
     comparePrice: "",
     costPrice: "",
+    wholesaleQty1: "",
+    wholesalePrice1: "",
+    wholesaleQty2: "",
+    wholesalePrice2: "",
     stock: "0",
     currentStock: null,
   };
@@ -157,6 +169,10 @@ export default function ProductForm({
           price: String(v.price),
           comparePrice: v.comparePrice === null ? "" : String(v.comparePrice),
           costPrice: v.costPrice === null ? "" : String(v.costPrice),
+          wholesaleQty1: String(v.wholesaleQty1 ?? ""),
+          wholesalePrice1: String(v.wholesalePrice1 ?? ""),
+          wholesaleQty2: String(v.wholesaleQty2 ?? ""),
+          wholesalePrice2: String(v.wholesalePrice2 ?? ""),
           stock: "0",
           currentStock: v.stock,
         }))
@@ -304,6 +320,10 @@ export default function ProductForm({
         price: v.price,
         comparePrice: v.comparePrice,
         costPrice: v.costPrice,
+        wholesaleQty1: v.wholesaleQty1,
+        wholesalePrice1: v.wholesalePrice1,
+        wholesaleQty2: v.wholesaleQty2,
+        wholesalePrice2: v.wholesalePrice2,
         stock: v.stock,
       })),
     };
@@ -615,6 +635,27 @@ export default function ProductForm({
                   </Link>
                 </div>
               )}
+            </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {(
+                [
+                  ["wholesaleQty1", "পাইকারি পরিমাণ ১"],
+                  ["wholesalePrice1", "পাইকারি দাম ১ (৳)"],
+                  ["wholesaleQty2", "পাইকারি পরিমাণ ২"],
+                  ["wholesalePrice2", "পাইকারি দাম ২ (৳)"],
+                ] as const
+              ).map(([field, label]) => (
+                <Field key={field} label={label} error={errors[`variants.${i}.${field}`]}>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={v[field]}
+                    maxLength={11}
+                    onChange={(e) => setVariantField(v.key, field, e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+              ))}
             </div>
           </div>
         ))}

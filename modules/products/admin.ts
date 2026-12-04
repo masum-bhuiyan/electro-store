@@ -33,6 +33,10 @@ export type AdminVariant = {
   storage: string | null;
   price: number;
   comparePrice: number | null;
+  wholesaleQty1: number | null;
+  wholesalePrice1: number | null;
+  wholesaleQty2: number | null;
+  wholesalePrice2: number | null;
   costPrice: number | null;
   stock: number;
 };
@@ -159,6 +163,10 @@ export async function getAdminProduct(
       storage: v.storage,
       price: Number(v.price),
       comparePrice: v.comparePrice ? Number(v.comparePrice) : null,
+      wholesaleQty1: v.wholesaleQty1,
+      wholesalePrice1: v.wholesalePrice1 ? Number(v.wholesalePrice1) : null,
+      wholesaleQty2: v.wholesaleQty2,
+      wholesalePrice2: v.wholesalePrice2 ? Number(v.wholesalePrice2) : null,
       costPrice: v.costPrice ? Number(v.costPrice) : null,
       stock: v.stock,
     })),

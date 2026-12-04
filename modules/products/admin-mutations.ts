@@ -57,6 +57,10 @@ function variantFields(v: VariantInput, includeCost: boolean) {
     storage: v.storage,
     price: new Prisma.Decimal(v.price),
     comparePrice: v.comparePrice === null ? null : new Prisma.Decimal(v.comparePrice),
+    wholesaleQty1: v.wholesaleQty1,
+    wholesalePrice1: v.wholesalePrice1,
+    wholesaleQty2: v.wholesaleQty2,
+    wholesalePrice2: v.wholesalePrice2,
   };
   if (!includeCost) return base;
   return {
