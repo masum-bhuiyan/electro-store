@@ -24,10 +24,11 @@ export default function ProductCardActions({
   const { items } = useCart();
 
   const inCart = items.find((i) => i.variantId === variant.id)?.quantity ?? 0;
-  const outOfStock = variant.stock <= 0;
-  const canAdd = !outOfStock && inCart < Math.min(variant.stock, MAX_PER_ITEM);
+  // স্টক ০ হলেও অর্ডার করা যায়
+  const canAdd = inCart < MAX_PER_ITEM;
 
   function add() {
+    // কার্ড থেকে শুধু ১টা, খুচরা দামে। পাইকারি অর্ডার শুধু product page থেকে
     addToCart({
       variantId: variant.id,
       slug,
@@ -55,10 +56,9 @@ export default function ProductCardActions({
       <button
         type="button"
         onClick={handleBuyNow}
-        disabled={outOfStock}
         className={`${buttonClass("primary", "md")} min-w-0 flex-1`}
       >
-        {outOfStock ? en.product.outOfStock : en.product.buyNow}
+        {en.product.buyNow}
       </button>
       <button
         type="button"

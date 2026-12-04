@@ -12,6 +12,9 @@ import type { BulkProductRow } from "@/modules/products/bulk";
 
 type Opt = { id: string; name: string };
 
+// পাইকারি ৪টা ঘর (লেখা হিসেবে রাখি, সার্ভারে যাচাই হয়)
+type Wh = { q1: string; p1: string; q2: string; p2: string };
+
 type Row = {
   id: string;
   name: string;
@@ -24,25 +27,38 @@ type Row = {
   variantId: string | null;
   price: string;
   comparePrice: string;
+  wh: Wh;
   isActive: boolean;
   baseName: string;
   baseMemo: string;
   basePrice: string;
   baseCompare: string;
+  baseWh: Wh;
   baseActive: boolean;
 };
 
 const inputClass =
   "w-28 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-blue-600 focus:outline-none";
+const whClass =
+  "w-20 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-blue-600 focus:outline-none";
 const nameClass =
   "w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-blue-600 focus:outline-none";
 const selectClass =
   "rounded-md border border-gray-300 bg-white px-2 py-2 text-sm focus:border-blue-600 focus:outline-none";
 
+const numText = (n: number | null | undefined) =>
+  n === null || n === undefined ? "" : String(n);
+
 function toRow(p: BulkProductRow): Row {
   const price = p.price === null ? "" : String(p.price);
   const compare = p.comparePrice === null ? "" : String(p.comparePrice);
   const memo = p.memoName ?? "";
+  const wh: Wh = {
+    q1: numText(p.wholesale?.wholesaleQty1),
+    p1: numText(p.wholesale?.wholesalePrice1),
+    q2: numText(p.wholesale?.wholesaleQty2),
+    p2: numText(p.wholesale?.wholesalePrice2),
+  };
   return {
     id: p.id,
     name: p.name,
@@ -55,11 +71,13 @@ function toRow(p: BulkProductRow): Row {
     variantId: p.variantId,
     price,
     comparePrice: compare,
+    wh,
     isActive: p.isActive,
     baseName: p.name,
     baseMemo: memo,
     basePrice: price,
     baseCompare: compare,
+    baseWh: wh,
     baseActive: p.isActive,
   };
 }
@@ -68,10 +86,22 @@ function isNameDirty(r: Row): boolean {
   return r.name !== r.baseName || r.memoName !== r.baseMemo;
 }
 
+function isWhDirty(r: Row): boolean {
+  return (
+    r.wh.q1 !== r.baseWh.q1 ||
+    r.wh.p1 !== r.baseWh.p1 ||
+    r.wh.q2 !== r.baseWh.q2 ||
+    r.wh.p2 !== r.baseWh.p2
+  );
+}
+
 function isPriceDirty(r: Row): boolean {
   return (
     r.variantId !== null &&
-    (r.price !== r.basePrice || r.comparePrice !== r.baseCompare || r.isActive !== r.baseActive)
+    (r.price !== r.basePrice ||
+      r.comparePrice !== r.baseCompare ||
+      r.isActive !== r.baseActive ||
+      isWhDirty(r))
   );
 }
 
@@ -120,6 +150,15 @@ export default function BulkProductTable({
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
 
+  // পাইকারি ৪টা ঘরের একটা বদলানো
+  function updateWh(id: string, key: keyof Wh, value: string) {
+    setRows((prev) =>
+      prev.map((r) =>
+        r.id === id ? { ...r, wh: { ...r.wh, [key]: value } } : r
+      )
+    );
+  }
+
   function toggleOne(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -148,6 +187,10 @@ export default function BulkProductTable({
       variantId: isPriceDirty(r) ? r.variantId : null,
       price: r.price,
       comparePrice: r.comparePrice,
+      wholesaleQty1: r.wh.q1,
+      wholesalePrice1: r.wh.p1,
+      wholesaleQty2: r.wh.q2,
+      wholesalePrice2: r.wh.p2,
       isActive: r.isActive,
     }));
 
@@ -164,6 +207,7 @@ export default function BulkProductTable({
                   baseMemo: r.memoName,
                   basePrice: r.price,
                   baseCompare: r.comparePrice,
+                  baseWh: r.wh,
                   baseActive: r.isActive,
                 }
               : r
@@ -349,7 +393,7 @@ export default function BulkProductTable({
       )}
 
       <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-        <table className="w-full min-w-[1100px] text-left text-sm">
+        <table className="w-full min-w-[1400px] text-left text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
             <tr>
               <th className="w-10 px-3 py-3">
@@ -360,10 +404,16 @@ export default function BulkProductTable({
                   aria-label="সব বাছাই"
                 />
               </th>
-              <th className="w-[45%] px-3 py-3 font-medium">Website নাম ও মেমো নাম</th>
+              <th className="w-[35%] px-3 py-3 font-medium">Website নাম ও মেমো নাম</th>
               <th className="px-3 py-3 font-medium">ব্র্যান্ড / ক্যাটাগরি</th>
               <th className="px-3 py-3 font-medium">দাম (৳)</th>
               <th className="px-3 py-3 font-medium">কাটা দাম (৳)</th>
+              <th className="px-3 py-3 font-medium">
+                পাইকারি
+                <span className="block text-xs font-normal text-gray-500">
+                  পরিমাণ / দাম (৳)
+                </span>
+              </th>
               <th className="px-3 py-3 font-medium">স্টক</th>
               <th className="px-3 py-3 font-medium">চালু</th>
             </tr>
@@ -426,8 +476,8 @@ export default function BulkProductTable({
                     {r.brandName} / {r.categoryName}
                   </td>
                   {r.variantId === null ? (
-                    <td colSpan={2} className="px-3 py-2 text-xs text-gray-500">
-                      {r.variantCount}টা ভ্যারিয়ান্ট: দাম এডিট পেজে বদলান
+                    <td colSpan={3} className="px-3 py-2 text-xs text-gray-500">
+                      {r.variantCount}টা ভ্যারিয়ান্ট: দাম ও পাইকারি দাম এডিট পেজে বদলান
                     </td>
                   ) : (
                     <>
@@ -450,6 +500,50 @@ export default function BulkProductTable({
                           onChange={(e) => update(r.id, { comparePrice: e.target.value })}
                           className={inputClass}
                         />
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="grid w-44 grid-cols-2 gap-1">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={r.wh.q1}
+                            maxLength={6}
+                            placeholder="পরিমাণ ১"
+                            aria-label="পাইকারি পরিমাণ ১"
+                            onChange={(e) => updateWh(r.id, "q1", e.target.value)}
+                            className={whClass}
+                          />
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={r.wh.p1}
+                            maxLength={11}
+                            placeholder="দাম ১"
+                            aria-label="পাইকারি দাম ১"
+                            onChange={(e) => updateWh(r.id, "p1", e.target.value)}
+                            className={whClass}
+                          />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={r.wh.q2}
+                            maxLength={6}
+                            placeholder="পরিমাণ ২"
+                            aria-label="পাইকারি পরিমাণ ২"
+                            onChange={(e) => updateWh(r.id, "q2", e.target.value)}
+                            className={whClass}
+                          />
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={r.wh.p2}
+                            maxLength={11}
+                            placeholder="দাম ২"
+                            aria-label="পাইকারি দাম ২"
+                            onChange={(e) => updateWh(r.id, "p2", e.target.value)}
+                            className={whClass}
+                          />
+                        </div>
                       </td>
                     </>
                   )}

@@ -17,7 +17,7 @@ export type CartItem = {
 };
 
 const STORAGE_KEY = "electro-cart-v1";
-// কার্যত সীমা নেই: আসল সীমা হলো স্টক
+// কার্যত সীমা নেই: স্টক দিয়ে পরিমাণ আটকায় না
 export const MAX_PER_ITEM = 100000;
 
 const EMPTY: CartItem[] = [];
@@ -110,8 +110,8 @@ function getServerSnapshot(): CartItem[] {
   return EMPTY;
 }
 
-function clampQty(quantity: number, stock: number): number {
-  return Math.max(0, Math.min(Math.floor(quantity), stock, MAX_PER_ITEM));
+function clampQty(quantity: number): number {
+  return Math.max(0, Math.min(Math.floor(quantity), MAX_PER_ITEM));
 }
 
 export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1) {
@@ -119,7 +119,7 @@ export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1) {
   const existing = current.find((i) => i.variantId === item.variantId);
 
   if (existing) {
-    const q = clampQty(existing.quantity + quantity, item.stock);
+        const q = clampQty(existing.quantity + quantity);
     if (q <= 0) return;
     setCart(
       current.map((i) =>
@@ -127,7 +127,7 @@ export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1) {
       )
     );
   } else {
-    const q = clampQty(quantity, item.stock);
+       const q = clampQty(quantity);
     if (q <= 0) return;
     setCart([...current, { ...item, quantity: q }]);
   }
@@ -142,7 +142,7 @@ export function setQuantity(variantId: string, quantity: number) {
   setCart(
     current.map((i) =>
       i.variantId === variantId
-        ? { ...i, quantity: clampQty(quantity, i.stock) }
+        ? { ...i, quantity: clampQty(quantity) }
         : i
     )
   );
@@ -199,7 +199,7 @@ export function syncCartWithServer(
         price: f.price,
         stock: f.stock,
         wholesale: f.wholesale ?? i.wholesale,
-        quantity: clampQty(i.quantity, f.stock),
+               quantity: clampQty(i.quantity),
       };
     })
     .filter((i) => i.quantity > 0);

@@ -119,12 +119,8 @@ export default function CheckoutView() {
           const f = freshById.get(item.variantId);
           if (!f) {
             found.push(en.checkout.gone(item.name));
-          } else if (f.stock <= 0) {
-            found.push(en.checkout.outOfStock(item.name));
-          } else {
-            if (f.price !== item.price) {
-              found.push(en.checkout.priceChanged(item.name, formatPrice(f.price)));
-            }
+          } else if (f.price !== item.price) {
+            found.push(en.checkout.priceChanged(item.name, formatPrice(f.price)));
           }
         }
 
@@ -152,12 +148,11 @@ export default function CheckoutView() {
     };
   }, [hydrated, items, refreshTick]);
 
-  // যা সত্যিই কেনা যাবে: সার্ভারের দাম, আর সংখ্যা স্টকের মধ্যে আটকানো
+  // যা সত্যিই কেনা যাবে: সার্ভারের দাম, স্টক ০ হলেও অর্ডার হবে
   const buyLines = preview
     ? preview.lines
         .map((l) => {
-          const quantity =
-            l.stock > 0 ? Math.min(l.requested, MAX_PER_ITEM) : 0;
+          const quantity = Math.min(l.requested, MAX_PER_ITEM);
           return {
             ...l,
             quantity,

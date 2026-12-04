@@ -119,12 +119,7 @@ export async function createOrder(params: {
                 "কার্টের একটি পণ্য আর পাওয়া যায় না। কার্ট দেখে আবার চেষ্টা করুন।"
               );
             }
-            if (v.stock <= 0) {
-              throw new OrderError(
-                "OUT_OF_STOCK",
-                `"${v.product.name}" এখন স্টকে নেই।`
-              );
-            }
+
             return {
               variantId: v.id,
               name: `${v.product.name} (${variantLabel(v)})`,

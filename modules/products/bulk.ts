@@ -1,5 +1,10 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  parseWholesale,
+  toWholesale,
+  type WholesaleData,
+} from "@/lib/wholesale";
 import { ADMIN_PAGE_SIZE, ADMIN_PAGE_SIZES } from "@/modules/products/admin";
 
 export type BulkProductRow = {
@@ -16,6 +21,7 @@ export type BulkProductRow = {
   variantId: string | null;
   price: number | null;
   comparePrice: number | null;
+    wholesale: WholesaleData | null;
 };
 
 export type BulkProductList = {
@@ -63,7 +69,18 @@ export async function getBulkProducts(params: {
     include: {
       brand: { select: { name: true } },
       category: { select: { name: true } },
-      variants: { select: { id: true, price: true, comparePrice: true, stock: true } },
+      variants: {
+        select: {
+          id: true,
+          price: true,
+          comparePrice: true,
+          stock: true,
+          wholesaleQty1: true,
+          wholesalePrice1: true,
+          wholesaleQty2: true,
+          wholesalePrice2: true,
+        },
+      },
     },
   });
 
@@ -82,6 +99,7 @@ export async function getBulkProducts(params: {
       variantId: single ? single.id : null,
       price: single ? Number(single.price) : null,
       comparePrice: single?.comparePrice ? Number(single.comparePrice) : null,
+            wholesale: single ? toWholesale(single) : null,
     };
   });
 
@@ -100,6 +118,7 @@ export type BulkRowInput = {
     price: number;
     comparePrice: number | null;
     isActive: boolean;
+    wholesale: WholesaleData;
   } | null;
 };
 
@@ -181,7 +200,20 @@ export function validateBulkRows(input: unknown): BulkValidation {
           continue;
         }
       }
-      pricing = { variantId, price, comparePrice, isActive: r.isActive === true };
+      const w = parseWholesale(price, r);
+      const wholesaleError = Object.values(w.errors)[0];
+      if (wholesaleError) {
+        errors[productId] = `পাইকারি: ${wholesaleError}`;
+        continue;
+      }
+
+      pricing = {
+        variantId,
+        price,
+        comparePrice,
+        isActive: r.isActive === true,
+        wholesale: w.data,
+      };
     }
 
     if (names || pricing) rows.push({ productId, names, pricing });
@@ -222,6 +254,16 @@ export async function saveBulkRows(rows: BulkRowInput[]): Promise<number> {
             price: r.pricing.price.toFixed(2),
             comparePrice:
               r.pricing.comparePrice === null ? null : r.pricing.comparePrice.toFixed(2),
+            wholesaleQty1: r.pricing.wholesale.wholesaleQty1,
+            wholesalePrice1:
+              r.pricing.wholesale.wholesalePrice1 === null
+                ? null
+                : r.pricing.wholesale.wholesalePrice1.toFixed(2),
+            wholesaleQty2: r.pricing.wholesale.wholesaleQty2,
+            wholesalePrice2:
+              r.pricing.wholesale.wholesalePrice2 === null
+                ? null
+                : r.pricing.wholesale.wholesalePrice2.toFixed(2),
           },
         })
       );
