@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { ProductInput, VariantInput } from "./validation";
@@ -48,10 +49,10 @@ function productFields(data: ProductInput) {
   };
 }
 
+// SKU এখানে থাকে না। সেটা fillSkus ও সরাসরি কলার বসায়
 // includeCost = false হলে কেনা দাম (costPrice) একদম বাদ যায়, তাই ডাটাবেসের পুরোনো মান অক্ষত থাকে
 function variantFields(v: VariantInput, includeCost: boolean) {
   const base = {
-    sku: v.sku,
     barcode: v.barcode,
     color: v.color,
     storage: v.storage,
@@ -69,6 +70,65 @@ function variantFields(v: VariantInput, includeCost: boolean) {
   };
 }
 
+// অস্পষ্ট অক্ষর (I, O) ও 0, 1 বাদ, যাতে হাতে লিখতে ভুল না হয়। মোট ৩২টি অক্ষর
+const SKU_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function randomSkuCode(): string {
+  let code = "";
+  for (const byte of randomBytes(6)) {
+    code += SKU_CHARS[byte % SKU_CHARS.length];
+  }
+  return `BT-${code}`;
+}
+
+// DB-তে ও এই ফর্মে আগে থেকে না থাকা একটা কোড খোঁজে
+async function makeUniqueSku(
+  tx: Prisma.TransactionClient,
+  taken: Set<string>
+): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const candidate = randomSkuCode();
+    if (taken.has(candidate)) continue;
+    const clash = await tx.productVariant.findUnique({
+      where: { sku: candidate },
+      select: { id: true },
+    });
+    if (!clash) {
+      taken.add(candidate);
+      return candidate;
+    }
+  }
+  throw new ProductError({}, "SKU বানানো যায়নি। আবার চেষ্টা করুন।");
+}
+
+// নতুন ভ্যারিয়ান্টের SKU ফাঁকা থাকলে কোড বসায়। বিদ্যমানের ফাঁকা SKU-তে আগেরটাই থাকে
+async function fillSkus(
+  tx: Prisma.TransactionClient,
+  variants: VariantInput[]
+): Promise<VariantInput[]> {
+  const taken = new Set<string>();
+  for (const v of variants) {
+    if (v.sku !== null) taken.add(v.sku);
+  }
+
+  const out: VariantInput[] = [];
+  for (const v of variants) {
+    if (v.sku === null && v.id === null) {
+      out.push({ ...v, sku: await makeUniqueSku(tx, taken) });
+    } else {
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function requireSku(v: VariantInput): string {
+  if (v.sku === null) {
+    throw new ProductError({}, "SKU বানানো যায়নি। আবার চেষ্টা করুন।");
+  }
+  return v.sku;
+}
+
 // slug, SKU ও ক্যাটাগরি/ব্র্যান্ড যাচাই। productId থাকলে সেই প্রোডাক্টের নিজের তথ্য বাদ
 async function checkReferences(
   tx: Prisma.TransactionClient,
@@ -83,15 +143,21 @@ async function checkReferences(
   });
   if (slugClash) errors.slug = "এই slug আগে থেকেই ব্যবহৃত";
 
+  // ফাঁকা SKU (null) বাদ দিয়ে যাচাই
+  const typedSkus = data.variants
+    .map((v) => v.sku)
+    .filter((s): s is string => s !== null);
   const skuRows = await tx.productVariant.findMany({
-    where: { sku: { in: data.variants.map((v) => v.sku) } },
+    where: { sku: { in: typedSkus } },
     select: { id: true, sku: true },
   });
   data.variants.forEach((v, i) => {
+    if (v.sku === null) return;
     const hit = skuRows.find((r) => r.sku === v.sku);
     // একই SKU অন্য কোনো ভ্যারিয়ান্টের হলে ভুল (নিজের হলে ঠিক আছে)
     if (hit && hit.id !== v.id) errors[`variants.${i}.sku`] = "এই SKU আগে থেকেই আছে";
   });
+
   // বারকোড অন্য কোনো ভ্যারিয়ান্টের বারকোড বা SKU-র সাথে মিললে স্ক্যানে গোলমাল হবে
   const codes = data.variants
     .map((v) => v.barcode)
@@ -107,7 +173,7 @@ async function checkReferences(
       if (clash) errors[`variants.${i}.barcode`] = "এই বারকোড আগে থেকেই আছে";
     });
   }
-  
+
   const category = await tx.category.findUnique({
     where: { id: data.categoryId },
     select: { id: true },
@@ -130,13 +196,15 @@ export async function createProduct(data: ProductInput): Promise<MutationResult>
     const id = await prisma.$transaction(
       async (tx) => {
         await checkReferences(tx, data, null);
+        const variants = await fillSkus(tx, data.variants);
 
         const created = await tx.product.create({
           data: {
             ...productFields(data),
             specs: hasSpecs ? data.specs : undefined,
             variants: {
-              create: data.variants.map((v) => ({
+              create: variants.map((v) => ({
+                sku: requireSku(v),
                 ...variantFields(v, true),
                 stock: v.stock,
               })),
@@ -212,6 +280,7 @@ export async function updateProduct(
         }
 
         await checkReferences(tx, data, id);
+        const variants = await fillSkus(tx, data.variants);
 
         await tx.product.update({
           where: { id },
@@ -221,18 +290,23 @@ export async function updateProduct(
           },
         });
 
-        for (const v of data.variants) {
+        for (const v of variants) {
           if (v.id) {
-            // বিদ্যমান ভ্যারিয়ান্ট: স্টক ইচ্ছে করে বাদ (দিন ১১-র আলাদা পেজে বদলাবে)
+            // বিদ্যমান ভ্যারিয়ান্ট: স্টক ইচ্ছে করে বাদ (আলাদা পেজে বদলাবে)
+            // SKU ফাঁকা থাকলে আগেরটাই থাকবে, তাই তখন sku আপডেটে যোগ হয় না
             await tx.productVariant.update({
               where: { id: v.id },
-              data: variantFields(v, canSetCost),
+              data: {
+                ...variantFields(v, canSetCost),
+                ...(v.sku !== null ? { sku: v.sku } : {}),
+              },
             });
           } else {
             // নতুন ভ্যারিয়ান্ট: অনুমতি না থাকলে কেনা দাম খালি (null) থাকবে
             const created = await tx.productVariant.create({
               data: {
                 productId: id,
+                sku: requireSku(v),
                 ...variantFields(canSetCost ? v : { ...v, costPrice: null }, true),
                 stock: v.stock,
               },

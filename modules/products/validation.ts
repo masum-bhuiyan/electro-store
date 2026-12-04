@@ -2,7 +2,8 @@ import { parseWholesale, type WholesaleData } from "@/lib/wholesale";
 import { isAllowedImageUrl } from "@/lib/images";
 export type VariantInput = WholesaleData & {
   id: string | null;
-  sku: string;
+  // খালি (null) হলে নতুন ভ্যারিয়ান্টে সিস্টেম কোড বানাবে
+  sku: string | null;
   barcode: string | null;
   color: string | null;
   storage: string | null;
@@ -84,9 +85,10 @@ export function validateProduct(input: unknown): ProductValidation {
       "slug-এ শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও মাঝে - চলবে (যেমন samsung-galaxy-a55)";
   }
 
+  // বিবরণ ঐচ্ছিক, খালি থাকলে সমস্যা নেই
   const description = str(raw.description);
-  if (description.length < 10 || description.length > 5000) {
-    errors.description = "বিবরণ ১০ থেকে ৫০০০ অক্ষরের মধ্যে লিখুন";
+  if (description.length > 5000) {
+    errors.description = "বিবরণ সর্বোচ্চ ৫০০০ অক্ষরের হতে পারে";
   }
 
   const modelText = str(raw.model);
@@ -178,14 +180,19 @@ export function validateProduct(input: unknown): ProductValidation {
       if (idText.length > 50) errors.variants = "ভ্যারিয়ান্টের তথ্যে সমস্যা আছে";
       const id = idText && idText.length <= 50 ? idText : null;
 
-      const sku = str(r.sku).toUpperCase();
-      if (sku.length < 2 || sku.length > 40 || !SKU_PATTERN.test(sku)) {
-        errors[p + "sku"] =
-          "SKU-তে বড় হাতের ইংরেজি অক্ষর, সংখ্যা ও মাঝে - চলবে (যেমন A55-8-128-BLK)";
-      } else if (seenSku.has(sku)) {
-        errors[p + "sku"] = "এই SKU একই ফর্মে দুইবার আছে";
+      // SKU ফাঁকা হলে null: নতুন ভ্যারিয়ান্টে সিস্টেম কোড বানাবে, বিদ্যমানের আগেরটাই থাকবে
+      const skuText = str(r.sku).toUpperCase();
+      const sku: string | null = skuText === "" ? null : skuText;
+      if (sku !== null) {
+        if (sku.length < 2 || sku.length > 40 || !SKU_PATTERN.test(sku)) {
+          errors[p + "sku"] =
+            "SKU-তে বড় হাতের ইংরেজি অক্ষর, সংখ্যা ও মাঝে - চলবে (যেমন A55-8-128-BLK)";
+        } else if (seenSku.has(sku)) {
+          errors[p + "sku"] = "এই SKU একই ফর্মে দুইবার আছে";
+        } else {
+          seenSku.add(sku);
+        }
       }
-      seenSku.add(sku);
             let barcode: string | null = null;
       const barcodeText = str(r.barcode);
       if (barcodeText) {

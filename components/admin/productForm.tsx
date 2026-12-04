@@ -460,7 +460,7 @@ export default function ProductForm({
           </Field>
         </div>
 
-        <Field label="বিবরণ" error={errors.description}>
+        <Field label="বিবরণ (ঐচ্ছিক)" error={errors.description}>
           <textarea
             value={form.description}
             maxLength={5000}
@@ -517,7 +517,15 @@ export default function ProductForm({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="SKU" error={errors[`variants.${i}.sku`]}>
+              <Field
+                label="SKU (ঐচ্ছিক)"
+                error={errors[`variants.${i}.sku`]}
+                hint={
+                  v.id === null
+                    ? "খালি রাখলে সিস্টেম নিজে কোড বানাবে (BT-...)"
+                    : "খালি রাখলে আগের SKU থাকবে"
+                }
+              >
                 <input
                   type="text"
                   value={v.sku}
