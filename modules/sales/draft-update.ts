@@ -98,14 +98,10 @@ export async function updateDraft(
           customerName = input.looseName;
         }
 
-        // স্টকের পার্থক্য: আগে কত আটকানো ছিল, এখন কত
-        const oldQty = new Map<string, number>();
-        for (const it of sale.items) {
-          oldQty.set(it.variantId, (oldQty.get(it.variantId) ?? 0) + it.quantity);
-        }
-        const allIds = [
-          ...new Set([...oldQty.keys(), ...newItemMap.keys()]),
-        ].sort((a, b) => a.localeCompare(b));
+        // একই ক্রমে স্টক কমালে ডেডলক হয় না
+        const allIds = [...newItemMap.keys()].sort((a, b) =>
+          a.localeCompare(b)
+        );
 
         const itemRows: Prisma.SaleItemCreateWithoutSaleInput[] = [];
 
@@ -124,38 +120,28 @@ export async function updateDraft(
           const baseName = v.product.memoName || v.product.name;
           const name = label ? `${baseName} (${label})` : baseName;
 
-          const before = oldQty.get(vid) ?? 0;
           const wanted = newItemMap.get(vid);
-          const after = wanted?.quantity ?? 0;
-          const delta = after - before;
 
-          if (delta > 0) {
+          // শুধু কনফার্ম করলে স্টক কমে
+          if (confirming && wanted) {
             if (!v.product.isActive) {
               throw new UpdateError(`"${name}" বন্ধ আছে, বিক্রি করা যাবে না।`);
             }
             const dec = await tx.productVariant.updateMany({
-              where: { id: v.id, stock: { gte: delta } },
-              data: { stock: { decrement: delta } },
+              where: { id: v.id, stock: { gte: wanted.quantity } },
+              data: { stock: { decrement: wanted.quantity } },
             });
             if (dec.count !== 1) {
               throw new UpdateError(
-                `"${name}": আরও ${delta}টি নেওয়ার মতো স্টক নেই (এখন ${v.stock}টি)।`
+                `"${name}": স্টকে এতগুলো নেই (এখন ${v.stock}টি)।`
               );
             }
-          } else if (delta < 0) {
-            await tx.productVariant.update({
-              where: { id: v.id },
-              data: { stock: { increment: -delta } },
-            });
-          }
-
-          if (delta !== 0) {
             await tx.stockMovement.create({
               data: {
                 variantId: v.id,
-                change: -delta,
-                reason: delta > 0 ? "SALE" : "RETURN",
-                note: `${sale.saleNumber} (ড্রাফট এডিট) — ${staffName}`,
+                change: -wanted.quantity,
+                reason: "SALE",
+                note: `${sale.saleNumber} — ${staffName}`,
               },
             });
           }

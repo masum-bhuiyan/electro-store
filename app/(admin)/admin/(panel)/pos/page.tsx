@@ -79,15 +79,21 @@ export default async function PosPage({ searchParams }: Props) {
         />
       );
     }
-
-    // এই বিক্রয়ে আগেই কাটা স্টক এডিটের সময় "পাওয়া যায়" ধরা হবে
-    const reserved = new Map<string, number>();
-    for (const it of d.items) {
-      reserved.set(it.variantId, (reserved.get(it.variantId) ?? 0) + it.quantity);
+    // কনফার্ম বিক্রয়ে স্টক আগেই কাটা, তাই সংশোধনের সময় ফেরত ধরি। ড্রাফটে কাটা হয়নি
+    if (kind === "sale") {
+      const reserved = new Map<string, number>();
+      for (const it of d.items) {
+        reserved.set(
+          it.variantId,
+          (reserved.get(it.variantId) ?? 0) + it.quantity
+        );
+      }
+      catalog = catalog.map((c) =>
+        reserved.has(c.id)
+          ? { ...c, stock: c.stock + (reserved.get(c.id) ?? 0) }
+          : c
+      );
     }
-    catalog = catalog.map((c) =>
-      reserved.has(c.id) ? { ...c, stock: c.stock + (reserved.get(c.id) ?? 0) } : c
-    );
 
     const lines: PosDraftInit["lines"] = [];
     for (const it of d.items) {

@@ -26,7 +26,7 @@ export default function DraftActions({
     if (lock.current) return;
     if (
       kind === "delete" &&
-      !window.confirm("এই ড্রাফট মুছে ফেলবেন? পণ্যগুলোর স্টক ফেরত আসবে।")
+      !window.confirm("এই ড্রাফট মুছে ফেলবেন?")
     ) {
       return;
     }

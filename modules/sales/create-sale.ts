@@ -126,27 +126,27 @@ export async function createSale(
             throw new SaleError(`"${name}" বন্ধ আছে, বিক্রি করা যাবে না।`);
           }
 
-          // স্টক যথেষ্ট থাকলেই কমবে (অনলাইন অর্ডারের সাথে রেস হলেও নিরাপদ)
-          const dec = await tx.productVariant.updateMany({
-            where: { id: v.id, stock: { gte: it.quantity } },
-            data: { stock: { decrement: it.quantity } },
-          });
-          if (dec.count !== 1) {
-            throw new SaleError(
-              `"${name}": স্টকে এতগুলো নেই (এখন ${v.stock}টি)।`
-            );
-          }
+          // ড্রাফটে স্টক ধরে রাখা হয় না, কমবে শুধু কনফার্ম বিক্রয়ে
+          if (!isDraft) {
+            const dec = await tx.productVariant.updateMany({
+              where: { id: v.id, stock: { gte: it.quantity } },
+              data: { stock: { decrement: it.quantity } },
+            });
+            if (dec.count !== 1) {
+              throw new SaleError(
+                `"${name}": স্টকে এতগুলো নেই (এখন ${v.stock}টি)।`
+              );
+            }
 
-          await tx.stockMovement.create({
-            data: {
-              variantId: v.id,
-              change: -it.quantity,
-              reason: "SALE",
-              note: isDraft
-                ? `${saleNumber} (ড্রাফট) — ${staffName}`
-                : `${saleNumber} — ${staffName}`,
-            },
-          });
+            await tx.stockMovement.create({
+              data: {
+                variantId: v.id,
+                change: -it.quantity,
+                reason: "SALE",
+                note: `${saleNumber} — ${staffName}`,
+              },
+            });
+          }
 
           itemRows.push({
             variant: { connect: { id: v.id } },
