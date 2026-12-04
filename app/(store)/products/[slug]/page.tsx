@@ -26,7 +26,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const cover = product.images.find((src) => isAllowedImageUrl(src));
-  const summary = product.description.replace(/\s+/g, " ").trim().slice(0, 160);
+  // বিবরণ খালি থাকলে নাম ও ক্যাটাগরি দিয়ে SEO-র জন্য সংক্ষিপ্ত বর্ণনা বানাই
+  const plainDescription = product.description.replace(/\s+/g, " ").trim();
+  const summary = (
+    plainDescription || `${product.name} - ${product.categoryName}, ${SHOP_NAME}`
+  ).slice(0, 160);
 
   return {
     title: `${product.name} | ${SHOP_NAME}`,
@@ -45,6 +49,8 @@ export default async function ProductDetailPage({ params }: Props) {
 
   const related = await getRelatedProducts(product.categorySlug, product.id);
   const specEntries = Object.entries(product.specs);
+  // বিবরণ খালি থাকলে বিবরণের অংশটাই দেখানো হবে না
+  const hasDescription = product.description.trim() !== "";
 
   return (
     <div>
@@ -116,14 +122,16 @@ export default async function ProductDetailPage({ params }: Props) {
         </div>
       </div>
 
-      <section className="mt-12 max-w-3xl">
-        <h2 className="font-heading text-xl font-semibold text-brand-teal md:text-2xl">
-          {en.detail.description}
-        </h2>
-        <p className="mt-3 whitespace-pre-line break-words leading-relaxed text-gray-800">
-          {product.description}
-        </p>
-      </section>
+      {hasDescription && (
+        <section className="mt-12 max-w-3xl">
+          <h2 className="font-heading text-xl font-semibold text-brand-teal md:text-2xl">
+            {en.detail.description}
+          </h2>
+          <p className="mt-3 whitespace-pre-line break-words leading-relaxed text-gray-800">
+            {product.description}
+          </p>
+        </section>
+      )}
 
       {specEntries.length > 0 && (
         <section className="mt-10">
