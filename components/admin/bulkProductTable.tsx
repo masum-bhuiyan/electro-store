@@ -7,6 +7,7 @@ import {
   applyBulkProductAction,
   saveBulkProductsAction,
 } from "@/app/(admin)/admin/(panel)/products/bulk/actions";
+import UnsavedGuard from "@/components/admin/unsavedGuard";
 import type { BulkProductRow } from "@/modules/products/bulk";
 
 type Opt = { id: string; name: string };
@@ -14,6 +15,7 @@ type Opt = { id: string; name: string };
 type Row = {
   id: string;
   name: string;
+  memoName: string;
   imageUrl: string | null;
   brandName: string;
   categoryName: string;
@@ -23,6 +25,8 @@ type Row = {
   price: string;
   comparePrice: string;
   isActive: boolean;
+  baseName: string;
+  baseMemo: string;
   basePrice: string;
   baseCompare: string;
   baseActive: boolean;
@@ -30,15 +34,19 @@ type Row = {
 
 const inputClass =
   "w-28 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-blue-600 focus:outline-none";
+const nameClass =
+  "w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-blue-600 focus:outline-none";
 const selectClass =
   "rounded-md border border-gray-300 bg-white px-2 py-2 text-sm focus:border-blue-600 focus:outline-none";
 
 function toRow(p: BulkProductRow): Row {
   const price = p.price === null ? "" : String(p.price);
   const compare = p.comparePrice === null ? "" : String(p.comparePrice);
+  const memo = p.memoName ?? "";
   return {
     id: p.id,
     name: p.name,
+    memoName: memo,
     imageUrl: p.imageUrl,
     brandName: p.brandName,
     categoryName: p.categoryName,
@@ -48,17 +56,27 @@ function toRow(p: BulkProductRow): Row {
     price,
     comparePrice: compare,
     isActive: p.isActive,
+    baseName: p.name,
+    baseMemo: memo,
     basePrice: price,
     baseCompare: compare,
     baseActive: p.isActive,
   };
 }
 
-function isDirty(r: Row): boolean {
+function isNameDirty(r: Row): boolean {
+  return r.name !== r.baseName || r.memoName !== r.baseMemo;
+}
+
+function isPriceDirty(r: Row): boolean {
   return (
     r.variantId !== null &&
     (r.price !== r.basePrice || r.comparePrice !== r.baseCompare || r.isActive !== r.baseActive)
   );
+}
+
+function isDirty(r: Row): boolean {
+  return isNameDirty(r) || isPriceDirty(r);
 }
 
 type Kind = "brand" | "category" | "active" | "price";
@@ -98,15 +116,6 @@ export default function BulkProductTable({
     setSelected(new Set());
   }, [items]);
 
-  useEffect(() => {
-    if (dirtyCount === 0) return;
-    function warn(e: BeforeUnloadEvent) {
-      e.preventDefault();
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirtyCount]);
-
   function update(id: string, patch: Partial<Row>) {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
@@ -134,7 +143,9 @@ export default function BulkProductTable({
     const changed = rows.filter(isDirty);
     const payload = changed.map((r) => ({
       productId: r.id,
-      variantId: r.variantId,
+      name: isNameDirty(r) ? r.name : null,
+      memoName: isNameDirty(r) ? r.memoName : null,
+      variantId: isPriceDirty(r) ? r.variantId : null,
       price: r.price,
       comparePrice: r.comparePrice,
       isActive: r.isActive,
@@ -147,7 +158,14 @@ export default function BulkProductTable({
         setRows((prev) =>
           prev.map((r) =>
             savedIds.has(r.id)
-              ? { ...r, basePrice: r.price, baseCompare: r.comparePrice, baseActive: r.isActive }
+              ? {
+                  ...r,
+                  baseName: r.name,
+                  baseMemo: r.memoName,
+                  basePrice: r.price,
+                  baseCompare: r.comparePrice,
+                  baseActive: r.isActive,
+                }
               : r
           )
         );
@@ -331,7 +349,7 @@ export default function BulkProductTable({
       )}
 
       <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-        <table className="w-full min-w-[860px] text-left text-sm">
+        <table className="w-full min-w-[1100px] text-left text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
             <tr>
               <th className="w-10 px-3 py-3">
@@ -342,7 +360,7 @@ export default function BulkProductTable({
                   aria-label="সব বাছাই"
                 />
               </th>
-              <th className="px-3 py-3 font-medium">প্রোডাক্ট</th>
+              <th className="w-[45%] px-3 py-3 font-medium">Website নাম ও মেমো নাম</th>
               <th className="px-3 py-3 font-medium">ব্র্যান্ড / ক্যাটাগরি</th>
               <th className="px-3 py-3 font-medium">দাম (৳)</th>
               <th className="px-3 py-3 font-medium">কাটা দাম (৳)</th>
@@ -360,11 +378,11 @@ export default function BulkProductTable({
                       type="checkbox"
                       checked={selected.has(r.id)}
                       onChange={() => toggleOne(r.id)}
-                      aria-label={`${r.name} বাছাই`}
+                      aria-label={`${r.baseName} বাছাই`}
                     />
                   </td>
                   <td className="px-3 py-2">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-start gap-3">
                       {r.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -375,9 +393,32 @@ export default function BulkProductTable({
                       ) : (
                         <div className="h-10 w-10 shrink-0 rounded border border-dashed border-gray-300" />
                       )}
-                      <Link href={`/admin/products/${r.id}`} className="font-medium hover:text-blue-600">
-                        {r.name}
-                      </Link>
+                      <div className="flex-1 space-y-1">
+                        <input
+                          type="text"
+                          value={r.name}
+                          maxLength={150}
+                          onChange={(e) => update(r.id, { name: e.target.value })}
+                          aria-label="Website নাম"
+                          placeholder="Website নাম"
+                          className={nameClass}
+                        />
+                        <input
+                          type="text"
+                          value={r.memoName}
+                          maxLength={80}
+                          onChange={(e) => update(r.id, { memoName: e.target.value })}
+                          aria-label="মেমো নাম"
+                          placeholder="মেমো নাম (ছোট নাম)"
+                          className={nameClass}
+                        />
+                        <Link
+                          href={`/admin/products/${r.id}`}
+                          className="text-xs text-blue-600 underline"
+                        >
+                          পুরো এডিট পেজ
+                        </Link>
+                      </div>
                     </div>
                     {errors[r.id] && <p className="mt-1 text-xs text-red-600">{errors[r.id]}</p>}
                   </td>
@@ -386,10 +427,7 @@ export default function BulkProductTable({
                   </td>
                   {r.variantId === null ? (
                     <td colSpan={2} className="px-3 py-2 text-xs text-gray-500">
-                      {r.variantCount}টা ভ্যারিয়ান্ট:{" "}
-                      <Link href={`/admin/products/${r.id}`} className="text-blue-600 underline">
-                        এডিট পেজে দাম বদলান
-                      </Link>
+                      {r.variantCount}টা ভ্যারিয়ান্ট: দাম এডিট পেজে বদলান
                     </td>
                   ) : (
                     <>
@@ -428,7 +466,7 @@ export default function BulkProductTable({
                         type="checkbox"
                         checked={r.isActive}
                         onChange={(e) => update(r.id, { isActive: e.target.checked })}
-                        aria-label={`${r.name} চালু`}
+                        aria-label={`${r.baseName} চালু`}
                       />
                     )}
                   </td>
@@ -452,6 +490,8 @@ export default function BulkProductTable({
           হলুদ সারিগুলো বদলানো হয়েছে। পেজ বদলানোর আগে সংরক্ষণ করুন।
         </p>
       </div>
+
+      <UnsavedGuard dirty={dirtyCount > 0} onSave={() => void handleSave()} />
     </div>
   );
 }

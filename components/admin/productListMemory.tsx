@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 const KEY = "productListMemory";
 const LIST = "/admin/products";
+const LISTS = [LIST, "/admin/products/bulk"];
 
 function read(): { url: string; href: string } | null {
   try {
@@ -27,6 +28,7 @@ export default function ProductListMemory() {
 
   useEffect(() => {
     if (pathname !== LIST) return;
+    if (!LISTS.includes(pathname)) return;
 
     // কোনো প্রোডাক্টে ঢোকার আগে জায়গাটা মনে রাখা
     function remember(e: MouseEvent) {
@@ -36,7 +38,7 @@ export default function ProductListMemory() {
       try {
         sessionStorage.setItem(
           KEY,
-          JSON.stringify({ url: LIST + window.location.search, href })
+          JSON.stringify({ url: pathname + window.location.search, href })
         );
       } catch {}
     }

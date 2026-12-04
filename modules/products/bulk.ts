@@ -5,6 +5,7 @@ import { ADMIN_PAGE_SIZE, ADMIN_PAGE_SIZES } from "@/modules/products/admin";
 export type BulkProductRow = {
   id: string;
   name: string;
+  memoName: string | null;
   imageUrl: string | null;
   brandName: string;
   categoryName: string;
@@ -36,6 +37,7 @@ export async function getBulkProducts(params: {
   if (q) {
     where.OR = [
       { name: { contains: q, mode: "insensitive" } },
+      { memoName: { contains: q, mode: "insensitive" } },
       { slug: { contains: q, mode: "insensitive" } },
       { model: { contains: q, mode: "insensitive" } },
       { brand: { name: { contains: q, mode: "insensitive" } } },
@@ -70,6 +72,7 @@ export async function getBulkProducts(params: {
     return {
       id: p.id,
       name: p.name,
+      memoName: p.memoName,
       imageUrl: p.images[0] ?? null,
       brandName: p.brand.name,
       categoryName: p.category.name,
@@ -89,10 +92,15 @@ export async function getBulkProducts(params: {
 
 export type BulkRowInput = {
   productId: string;
-  variantId: string;
-  price: number;
-  comparePrice: number | null;
-  isActive: boolean;
+  // নাম না বদলালে null
+  names: { name: string; memoName: string | null } | null;
+  // দাম বা চালু/বন্ধ না বদলালে null
+  pricing: {
+    variantId: string;
+    price: number;
+    comparePrice: number | null;
+    isActive: boolean;
+  } | null;
 };
 
 export type BulkValidation =
@@ -131,37 +139,59 @@ export function validateBulkRows(input: unknown): BulkValidation {
     const r = isRecord(item) ? item : {};
     const productId = str(r.productId);
     const variantId = str(r.variantId);
-    if (!productId || !variantId || productId.length > 50 || variantId.length > 50) {
+    if (!productId || productId.length > 50 || variantId.length > 50) {
       return { ok: false, message: "তথ্যে সমস্যা আছে, পেজ রিফ্রেশ করে আবার চেষ্টা করুন।", errors: {} };
     }
     if (seen.has(productId)) continue;
     seen.add(productId);
 
-    const price = parseMoney(str(r.price));
-    if (price === null || price <= 0) {
-      errors[productId] = "সঠিক দাম দিন (০-এর বেশি, দশমিকের পর সর্বোচ্চ ২ অঙ্ক)";
-      continue;
-    }
-
-    let comparePrice: number | null = null;
-    const compareText = str(r.comparePrice);
-    if (compareText) {
-      comparePrice = parseMoney(compareText);
-      if (comparePrice === null) {
-        errors[productId] = "কাটা দাম ঠিক নেই";
+    let names: BulkRowInput["names"] = null;
+    if (typeof r.name === "string") {
+      const name = str(r.name);
+      const memoName = str(r.memoName);
+      if (name.length < 2 || name.length > 150) {
+        errors[productId] = "Website নাম ২ থেকে ১৫০ অক্ষরের মধ্যে লিখুন";
         continue;
       }
-      if (comparePrice <= price) {
-        errors[productId] = "কাটা দাম বর্তমান দামের চেয়ে বেশি হতে হবে";
+      if (memoName.length > 80) {
+        errors[productId] = "মেমো নাম ৮০ অক্ষরের বেশি হতে পারবে না";
         continue;
       }
+      names = { name, memoName: memoName || null };
     }
 
-    rows.push({ productId, variantId, price, comparePrice, isActive: r.isActive === true });
+    let pricing: BulkRowInput["pricing"] = null;
+    if (variantId) {
+      const price = parseMoney(str(r.price));
+      if (price === null || price <= 0) {
+        errors[productId] = "সঠিক দাম দিন (০-এর বেশি, দশমিকের পর সর্বোচ্চ ২ অঙ্ক)";
+        continue;
+      }
+
+      let comparePrice: number | null = null;
+      const compareText = str(r.comparePrice);
+      if (compareText) {
+        comparePrice = parseMoney(compareText);
+        if (comparePrice === null) {
+          errors[productId] = "কাটা দাম ঠিক নেই";
+          continue;
+        }
+        if (comparePrice <= price) {
+          errors[productId] = "কাটা দাম বর্তমান দামের চেয়ে বেশি হতে হবে";
+          continue;
+        }
+      }
+      pricing = { variantId, price, comparePrice, isActive: r.isActive === true };
+    }
+
+    if (names || pricing) rows.push({ productId, names, pricing });
   }
 
   if (Object.keys(errors).length > 0) {
     return { ok: false, message: "কিছু সারিতে ভুল আছে। লাল লেখাগুলো ঠিক করুন, কিছুই সেভ হয়নি।", errors };
+  }
+  if (rows.length === 0) {
+    return { ok: false, message: "কোনো বদল নেই।", errors: {} };
   }
   return { ok: true, rows };
 }
@@ -169,7 +199,7 @@ export function validateBulkRows(input: unknown): BulkValidation {
 export async function saveBulkRows(rows: BulkRowInput[]): Promise<number> {
   // ডাটাবেস থেকে মিলিয়ে দেখি: ভ্যারিয়ান্টটা ওই প্রোডাক্টেরই এবং প্রোডাক্টে মাত্র ১টা ভ্যারিয়ান্ট
   const found = await prisma.productVariant.findMany({
-    where: { id: { in: rows.map((r) => r.variantId) } },
+    where: { id: { in: rows.flatMap((r) => (r.pricing ? [r.pricing.variantId] : [])) } },
     select: {
       id: true,
       productId: true,
@@ -177,29 +207,36 @@ export async function saveBulkRows(rows: BulkRowInput[]): Promise<number> {
     },
   });
   const byId = new Map(found.map((v) => [v.id, v]));
+  const ops: Prisma.PrismaPromise<unknown>[] = [];
 
   for (const r of rows) {
-    const v = byId.get(r.variantId);
-    if (!v || v.productId !== r.productId || v.product._count.variants !== 1) {
-      throw new Error("কিছু প্রোডাক্ট বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।");
+    if (r.pricing) {
+      const v = byId.get(r.pricing.variantId);
+      if (!v || v.productId !== r.productId || v.product._count.variants !== 1) {
+        throw new Error("কিছু প্রোডাক্ট বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।");
+      }
+      ops.push(
+        prisma.productVariant.update({
+          where: { id: r.pricing.variantId },
+          data: {
+            price: r.pricing.price.toFixed(2),
+            comparePrice:
+              r.pricing.comparePrice === null ? null : r.pricing.comparePrice.toFixed(2),
+          },
+        })
+      );
     }
-  }
-
-  await prisma.$transaction(
-    rows.flatMap((r) => [
-      prisma.productVariant.update({
-        where: { id: r.variantId },
-        data: {
-          price: r.price.toFixed(2),
-          comparePrice: r.comparePrice === null ? null : r.comparePrice.toFixed(2),
-        },
-      }),
+    ops.push(
       prisma.product.update({
         where: { id: r.productId },
-        data: { isActive: r.isActive },
-      }),
-    ])
-  );
+        data: {
+          ...(r.names ?? {}),
+          ...(r.pricing ? { isActive: r.pricing.isActive } : {}),
+        },
+      })
+    );
+  }
 
+  await prisma.$transaction(ops);
   return rows.length;
 }
