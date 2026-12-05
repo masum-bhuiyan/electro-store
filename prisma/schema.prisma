@@ -401,6 +401,8 @@ model Sale {
   // মেমোতে দেখানোর জন্য বিক্রির সময়ের নাম ও ফোন
   customerName String?
   customerPhone String?
+  // বিক্রির সময়ের ঠিকানা (মেমোতে দেখানোর জন্য)। পুরনো বিক্রয়ে খালি
+  customerAddress String?
   subtotal     Decimal       @db.Decimal(12, 2)
   // বিল বন্ধ করতে দেওয়া অতিরিক্ত ছাড়। subtotal এই ছাড়ের পরের প্রদেয় মোট
   extraDiscount Decimal      @default(0) @db.Decimal(12, 2)

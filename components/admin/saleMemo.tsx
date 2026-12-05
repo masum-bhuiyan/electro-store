@@ -8,7 +8,8 @@ export type MemoData = {
   dateText: string;
   customerName: string | null;
   customerPhone: string | null;
-  customerTypeText: string | null;
+  // মেমোতে দেখানো ঠিকানা (খালি হলে কিছু দেখাবে না)
+  customerAddress: string | null;
   items: { name: string; quantity: number; unitPrice: number }[];
   itemsTotal: number;
   extraDiscount: number;
@@ -43,7 +44,9 @@ export default function SaleMemo({ data }: { data: MemoData }) {
             ক্রেতা: <span className="font-bold">{data.customerName ?? "Walk-in ক্রেতা"}</span>
           </p>
           {data.customerPhone && <p>মোবাইল: {data.customerPhone}</p>}
-          {data.customerTypeText && <p>ধরন: {data.customerTypeText}</p>}
+          {data.customerAddress && (
+            <p className="break-words">ঠিকানা: {data.customerAddress}</p>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p>

@@ -171,6 +171,7 @@ export async function createSale(
             paid: input.paid,
             payMethod: input.payMethod,
             note: input.note,
+            customerAddress: input.customerAddress,
             staffName,
             items: { create: itemRows },
           },

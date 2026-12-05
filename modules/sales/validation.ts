@@ -34,6 +34,8 @@ export type SaleInput = {
   newCustomer: { name: string | null; phone: string; type: CustomerTypeKey } | null;
   // শুধু ড্রাফটে: ফোন ছাড়া শুধু নাম দিলে (ক্রেতার রেকর্ড বানানো হয় না)
   looseName: string | null;
+    // মেমোর ঠিকানা (ঐচ্ছিক)
+  customerAddress: string | null;
   note: string | null;
   payMethod: SalePayMethodKey;
   paid: Prisma.Decimal;
@@ -167,6 +169,7 @@ export function validateSale(
   if (paid.gt(netTotal)) {
     return { ok: false, message: "পরিশোধ প্রদেয় মোটের চেয়ে বেশি হতে পারে না।" };
   }
+  const customerAddress = text(r.customerAddress, 200);
 
   return {
     ok: true,
@@ -176,6 +179,7 @@ export function validateSale(
       customerType,
       newCustomer,
       looseName,
+      customerAddress,
       note: text(r.note, 500),
       payMethod,
       paid,

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrintButton from "@/components/admin/printButton";
 import SaleMemo from "@/components/admin/saleMemo";
-import { customerTypeLabel } from "@/lib/customer-type";
 import { requirePermission } from "@/modules/auth/session";
 import { getAdminSale } from "@/modules/sales/admin";
 import { SALE_PAY_LABELS, type SalePayMethodKey } from "@/modules/sales/validation";
@@ -53,7 +52,7 @@ export default async function SalePrintPage({ params }: Props) {
             dateText: when,
             customerName: s.customerName,
             customerPhone: s.customerPhone,
-            customerTypeText: s.customerId ? customerTypeLabel(s.customerType) : null,
+            customerAddress: s.customerAddress,
             items: s.items.map((i) => ({
               name: i.name,
               quantity: i.quantity,

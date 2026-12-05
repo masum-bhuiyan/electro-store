@@ -41,6 +41,8 @@ export type PosDraftInit = {
   saleNumber: string;
   customer: SaleCustomerRow | null;
   looseName: string;
+    // ড্রাফট এডিটের সময় আগের ঠিকানা
+  customerAddress?: string | null;
   customerType: CustomerTypeKey;
   lines: Line[];
   paid: number;
@@ -100,6 +102,7 @@ export default function PosForm({
   );
   const [custName, setCustName] = useState(draft?.looseName ?? "");
   const [custPhone, setCustPhone] = useState("");
+    const [custAddress, setCustAddress] = useState(draft?.customerAddress ?? "");
   const [custType, setCustType] = useState<CustomerTypeKey>(
     draft?.customerType ?? "RETAIL"
   );
@@ -137,6 +140,18 @@ export default function PosForm({
   }, []);
 
   const phoneDigits = custPhone.replace(/\D/g, "");
+    // ক্রেতা বাছলে তার সেভ করা ঠিকানা ঠিকানার ঘরে বসে যাবে।
+  // ড্রাফটে আগে সেভ করা ঠিকানা থাকলে প্রথমবার সেটাই থাকবে
+  const addressSeeded = useRef(false);
+  useEffect(() => {
+    if (!customer) return;
+    if (!addressSeeded.current) {
+      addressSeeded.current = true;
+      if (draft?.customerAddress) return;
+    }
+    setCustAddress(customer.address ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customer?.id]);
 
   // ফোন নম্বর পূরণ হলে পুরনো ক্রেতা খোঁজা
   useEffect(() => {
@@ -327,6 +342,7 @@ export default function PosForm({
       newPhone: customer ? "" : custPhone,
       newType: custType,
       note,
+      customerAddress: custAddress.trim(),
       payMethod,
       // নতুন ড্রাফটে টাকা না লিখলে পরিশোধ ০ (ক্রেতা এখনো দেননি)
       paid: asDraft && paid === null ? "0" : paidValue,
@@ -409,11 +425,7 @@ export default function PosForm({
       dateText: done.dateText,
       customerName: customer?.name ?? (custName.trim() || null),
       customerPhone: customer?.phone ?? (custPhone.trim() || null),
-      customerTypeText: customer
-        ? customerTypeLabel(customer.type)
-        : phoneDigits.length >= 11
-          ? customerTypeLabel(custType)
-          : null,
+      customerAddress: custAddress.trim() || null,
       items: lines.map((l) => ({
         name: l.name,
         quantity: Number(l.quantity) || 0,
@@ -637,6 +649,21 @@ export default function PosForm({
             )}
           </div>
         )}
+      </div>
+            {/* ঠিকানা: মেমোতে যাবে */}
+      <div className={cardClass}>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-gray-700">
+            ঠিকানা (মেমোতে যাবে, ঐচ্ছিক)
+          </span>
+          <textarea
+            value={custAddress}
+            maxLength={200}
+            rows={2}
+            onChange={(e) => setCustAddress(e.target.value)}
+            className={inputClass}
+          />
+        </label>
       </div>
 
       {/* পণ্য খোঁজা / স্ক্যান */}

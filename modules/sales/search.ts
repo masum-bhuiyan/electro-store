@@ -22,6 +22,8 @@ export type SaleCustomerRow = {
   name: string;
   contactName: string | null;
   phone: string;
+  // ক্রেতার সেভ করা ঠিকানা (POS-এ ঠিকানার ঘর আগে থেকে ভরতে)
+  address: string | null;
 };
 
 const CATALOG_LIMIT = 5000;
@@ -68,6 +70,7 @@ const customerSelect = {
   name: true,
   contactName: true,
   phone: true,
+  address: true,
 } as const;
 
 // বাংলা অঙ্ককে ইংরেজি অঙ্কে বদলায়

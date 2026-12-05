@@ -40,6 +40,8 @@ export type SaleReturnSummary = {
 export type SaleDetail = SaleRow & {
   customerId: string | null;
   customerPhone: string | null;
+  // বিক্রয়ের সময়ের ঠিকানা (মেমোর জন্য)
+  customerAddress: string | null;
   returns: SaleReturnSummary[];
   // ক্রেতার এখনকার মোট বাকি (walk-in হলে null)
   customerBalance: number | null;
@@ -47,7 +49,7 @@ export type SaleDetail = SaleRow & {
   extraDiscount: number;
   note: string | null;
   staffName: string;
-   edits: {
+  edits: {
     id: string;
     staffName: string;
     summary: string;
@@ -161,7 +163,8 @@ export async function getAdminSale(
     customerType: s.customerType,
     customerId: s.customerId,
     customerPhone: s.customerPhone,
-        customerBalance,
+    customerAddress: s.customerAddress,
+    customerBalance,
     returns: s.returns.map((r) => ({
       id: r.id,
       returnNumber: r.returnNumber,
@@ -227,7 +230,7 @@ export async function getDraftForEdit(
   const customer = s.customerId
     ? await prisma.customer.findUnique({
         where: { id: s.customerId },
-        select: { id: true, type: true, name: true, contactName: true, phone: true },
+        select: { id: true, type: true, name: true, contactName: true, phone: true, address: true },
       })
     : null;
 
@@ -261,6 +264,7 @@ export async function getSaleCustomerById(
       name: true,
       contactName: true,
       phone: true,
+      address: true,
       isActive: true,
     },
   });
@@ -271,5 +275,6 @@ export async function getSaleCustomerById(
     name: c.name,
     contactName: c.contactName,
     phone: c.phone,
+    address: c.address,
   };
 }
