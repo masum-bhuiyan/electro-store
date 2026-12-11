@@ -99,6 +99,12 @@ export default async function SaleDetailPage({ params }: Props) {
               বদলে নতুন মাল দিন
             </Link>
           )}
+                    <Link
+            href={`/admin/pos?copy=${s.id}`}
+            className="rounded-md border border-gray-400 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            এই তালিকা দিয়ে নতুন মেমো
+          </Link>
           <Link
             href={`/admin/print/sale/${s.id}`}
             target="_blank"

@@ -44,10 +44,12 @@ export default async function PosPage({ searchParams }: Props) {
   const targetId = editId ?? draftId;
   const kind: "draft" | "sale" = editId ? "sale" : "draft";
   const title = kind === "sale" ? "বিক্রয় সংশোধন" : "ড্রাফট এডিট";
-    // বদলে নতুন মাল দেওয়ার সময়: ?customer=<id>। শুধু নতুন বিক্রয়ে কাজ করে
+  // বদলে নতুন মাল দেওয়ার সময়: ?customer=<id>। শুধু নতুন বিক্রয়ে কাজ করে
   const customerParam = first(sp.customer);
   const initialCustomer =
     !targetId && customerParam ? await getSaleCustomerById(customerParam) : null;
+  // পুরোনো মেমোর তালিকা কপি করে নতুন মেমো: ?copy=<id>। শুধু নতুন বিক্রয়ে কাজ করে
+  const copyId = !targetId ? first(sp.copy) : undefined;
 
   if (editId && !staff.permissions.includes("sales.edit")) {
     return (
@@ -62,6 +64,31 @@ export default async function PosPage({ searchParams }: Props) {
 
   let catalog = await getSaleCatalog(canViewCost);
   let draft: PosDraftInit | undefined;
+
+  // কপি: শুধু পণ্যের লাইনগুলো আসে, ক্রেতার তথ্য আসে না
+  let copyLines: PosDraftInit["lines"] | undefined;
+  let copySkipped = 0;
+  if (copyId) {
+    const src =
+      (await getDraftForEdit(copyId, "CONFIRMED")) ??
+      (await getDraftForEdit(copyId, "DRAFT"));
+    if (src) {
+      const lines: PosDraftInit["lines"] = [];
+      for (const it of src.items) {
+        const row = catalog.find((c) => c.id === it.variantId);
+        if (!row) {
+          copySkipped += 1;
+          continue;
+        }
+        lines.push({
+          ...row,
+          quantity: String(it.quantity),
+          unitPrice: String(it.unitPrice),
+        });
+      }
+      copyLines = lines;
+    }
+  }
 
   if (targetId) {
     const d = await getDraftForEdit(targetId, kind === "sale" ? "CONFIRMED" : "DRAFT");
@@ -130,7 +157,7 @@ export default async function PosPage({ searchParams }: Props) {
     };
   }
 
-    return (
+  return (
     <div>
       <h1 className="mb-4 text-2xl font-bold">{draft ? title : "দোকানে বিক্রয়"}</h1>
       {initialCustomer && (
@@ -139,12 +166,31 @@ export default async function PosPage({ searchParams }: Props) {
           যোগ করে বিল করুন। (ফেরতের টাকা আগের ফেরত রসিদ অনুযায়ী মিটে গেছে।)
         </p>
       )}
+      {copyLines && (
+        <p className="mb-4 rounded-md bg-blue-50 p-3 text-sm text-blue-800">
+          আগের মেমো থেকে {copyLines.length}টা পণ্য বসানো হয়েছে (ক্রেতার তথ্য
+          ছাড়া)। দাম ও পরিমাণ বদলানো যাবে, পণ্য বাদ দেওয়া বা যোগ করাও যাবে।
+          {copySkipped > 0 && (
+            <>
+              {" "}
+              <b className="text-red-700">
+                {copySkipped}টা পণ্য এখন বন্ধ বা নেই, তাই বাদ গেছে।
+              </b>
+            </>
+          )}
+        </p>
+      )}
       <PosForm
-        key={draft ? `${draft.kind}-${draft.id}` : `new-${initialCustomer?.id ?? ""}`}
+        key={
+          draft
+            ? `${draft.kind}-${draft.id}`
+            : `new-${initialCustomer?.id ?? ""}-${copyId ?? ""}`
+        }
         canViewCost={canViewCost}
         catalog={catalog}
         draft={draft}
         initialCustomer={initialCustomer}
+        initialLines={copyLines}
       />
     </div>
   );

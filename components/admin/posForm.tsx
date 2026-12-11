@@ -82,12 +82,15 @@ export default function PosForm({
   catalog,
   draft,
   initialCustomer,
+  initialLines,
 }: {
   canViewCost: boolean;
   catalog: SaleVariantRow[];
   draft?: PosDraftInit;
   // বদলে নতুন মাল দেওয়ার সময় আগে থেকে বসানো ক্রেতা
   initialCustomer?: SaleCustomerRow | null;
+  // পুরোনো মেমো থেকে কপি করা লাইন
+  initialLines?: Line[];
 }) {
   const router = useRouter();
   const submitLock = useRef(false);
@@ -110,7 +113,9 @@ export default function PosForm({
   const [phoneNotFound, setPhoneNotFound] = useState(false);
 
   // পণ্য
-  const [lines, setLines] = useState<Line[]>(draft?.lines ?? []);
+  const [lines, setLines] = useState<Line[]>(
+    draft?.lines ?? initialLines ?? []
+  );
   const [query, setQuery] = useState("");
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [lossIds, setLossIds] = useState<string[]>([]);
