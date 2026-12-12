@@ -24,8 +24,14 @@ export default async function PanelLayout({
         { label: "নতুন বিক্রয় (POS)", href: "/admin/pos" },
         { label: "বিক্রয়ের তালিকা", href: "/admin/sales" },
         { label: "অনলাইন অর্ডার", href: "/admin/orders" },
+        { label: "প্যাকেজ", href: "/admin/pos/packages" },
       ],
-      show: [can("pos.sell"), can("pos.sell"), can("orders.view")],
+      show: [
+        can("pos.sell"),
+        can("pos.sell"),
+        can("orders.view"),
+        can("products.edit"),
+      ],
     },
     {
       title: "পণ্য",

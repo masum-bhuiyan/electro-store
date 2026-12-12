@@ -25,6 +25,12 @@ import {
   type CustomerTypeKey,
 } from "@/lib/customer-type";
 import type { SaleCustomerRow, SaleVariantRow } from "@/modules/sales/search";
+import {
+  getPackageItemsAction,
+  savePackageAction,
+  searchPackagesAction,
+} from "@/app/(admin)/admin/(panel)/pos/packages/actions";
+import type { PackageSearchRow } from "@/modules/packages/admin";
 
 const inputClass =
   "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none";
@@ -119,6 +125,17 @@ export default function PosForm({
   const [query, setQuery] = useState("");
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [lossIds, setLossIds] = useState<string[]>([]);
+  
+  // প্যাকেজ
+  const pkgCounter = useRef(0);
+  const [pkgResults, setPkgResults] = useState<PackageSearchRow[]>([]);
+  const [pkgMsg, setPkgMsg] = useState<string | null>(null);
+  const [pkgOpen, setPkgOpen] = useState(false);
+  const [pkgName, setPkgName] = useState("");
+  const [pkgSaving, setPkgSaving] = useState(false);
+  const [pkgSaved, setPkgSaved] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
 
   // পেমেন্ট
   const [paid, setPaid] = useState<string | null>(
@@ -239,6 +256,106 @@ export default function PosForm({
       .filter((c) => words.every((w) => c.search.includes(w)))
       .slice(0, 8);
   }, [query, catalog]);
+  
+  // সার্চ বক্সে লিখলে প্যাকেজের নামও খোঁজা
+  useEffect(() => {
+    const myId = ++pkgCounter.current;
+    const term = query.trim();
+    if (term.length < 2) {
+      setPkgResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const rows = await searchPackagesAction(term);
+        if (myId === pkgCounter.current) setPkgResults(rows);
+      } catch {
+        if (myId === pkgCounter.current) setPkgResults([]);
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // প্যাকেজ বাছলে সব লাইন মেমোতে বসে (সেভ করা দামে)
+  async function insertPackage(pkg: PackageSearchRow) {
+    setPkgMsg(null);
+    setScanMsg(null);
+    let items;
+    try {
+      items = await getPackageItemsAction(pkg.id);
+    } catch {
+      setPkgMsg("সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+      return;
+    }
+    if (!items) {
+      setPkgMsg("প্যাকেজটা পাওয়া যায়নি।");
+      return;
+    }
+
+    let skipped = 0;
+    let short = 0;
+    for (const it of items) {
+      const row = catalog.find((c) => c.id === it.variantId);
+      if (!row) skipped += 1;
+      else if (it.quantity > row.stock) short += 1;
+    }
+
+    setLines((prev) => {
+      const next = [...prev];
+      for (const it of items) {
+        const row = catalog.find((c) => c.id === it.variantId);
+        if (!row) continue;
+        const idx = next.findIndex((l) => l.id === it.variantId);
+        if (idx >= 0) {
+          // মেমোতে আগে থেকে থাকলে পরিমাণ যোগ হয়, দাম আগেরটাই থাকে
+          const qty = (Number(next[idx].quantity) || 0) + it.quantity;
+          next[idx] = { ...next[idx], quantity: String(qty) };
+        } else {
+          next.push({
+            ...row,
+            quantity: String(it.quantity),
+            unitPrice: String(it.unitPrice),
+          });
+        }
+      }
+      return next;
+    });
+
+    let text = `"${pkg.name}" মেমোতে বসানো হয়েছে।`;
+    if (skipped > 0) text += ` ${skipped}টা পণ্য এখন বন্ধ বা নেই, তাই বাদ গেছে।`;
+    if (short > 0) text += ` ${short}টা পণ্যের স্টক কম, লাল সতর্কতা দেখুন।`;
+    setPkgMsg(text);
+    setQuery("");
+    scanRef.current?.focus();
+  }
+
+  // মেমোর বর্তমান লাইনগুলো প্যাকেজ হিসেবে সেভ (ক্রেতার তথ্য যায় না)
+  async function savePackage() {
+    if (pkgSaving) return;
+    setPkgSaving(true);
+    setPkgSaved(null);
+    try {
+      const result = await savePackageAction({
+        name: pkgName,
+        items: lines.map((l) => ({
+          variantId: l.id,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+        })),
+      });
+      if (result.ok) {
+        setPkgSaved({ ok: true, text: `"${pkgName.trim()}" প্যাকেজ সেভ হয়েছে।` });
+        setPkgName("");
+        setPkgOpen(false);
+      } else {
+        setPkgSaved({ ok: false, text: result.message });
+      }
+    } catch {
+      setPkgSaved({ ok: false, text: "সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।" });
+    } finally {
+      setPkgSaving(false);
+    }
+  }
 
   function addLine(row: SaleVariantRow) {
     if (row.stock < 1) {
@@ -694,6 +811,31 @@ export default function PosForm({
         </label>
 
         {scanMsg && <p className="mt-2 text-sm text-red-600">{scanMsg}</p>}
+        
+        {pkgMsg && (
+          <p className="mt-2 rounded-md bg-blue-50 p-2 text-sm text-blue-800">
+            {pkgMsg}
+          </p>
+        )}
+
+        {pkgResults.length > 0 && (
+          <ul className="mt-2 divide-y divide-yellow-100 rounded-md border border-yellow-300 bg-yellow-50">
+            {pkgResults.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => void insertPackage(p)}
+                  className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-yellow-100"
+                >
+                  <span className="font-medium">📦 {p.name}</span>
+                  <span className="shrink-0 text-xs text-gray-600">
+                    {p.itemCount}টি পণ্য
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {results.length > 0 && (
           <ul className="mt-2 divide-y divide-gray-100 rounded-md border border-gray-200">
@@ -718,7 +860,10 @@ export default function PosForm({
             ))}
           </ul>
         )}
-        {query.trim() !== "" && results.length === 0 && !scanMsg && (
+        {query.trim() !== "" &&
+          results.length === 0 &&
+          pkgResults.length === 0 &&
+          !scanMsg && (
           <p className="mt-2 text-sm text-gray-500">কোনো পণ্য পাওয়া যায়নি।</p>
         )}
       </div>
@@ -736,6 +881,64 @@ export default function PosForm({
         onChange={updateLine}
         onRemove={removeLine}
       >
+                {lines.length > 0 && (
+          <div className="mb-4 rounded-md border border-dashed border-gray-300 p-3">
+            {pkgOpen ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-gray-700">
+                  প্যাকেজের নাম দিন (যেমন: ৩০ হাজারের প্যাকেজ)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={pkgName}
+                    maxLength={80}
+                    onChange={(e) => setPkgName(e.target.value)}
+                    className={`${inputClass} flex-1`}
+                  />
+                  <button
+                    type="button"
+                    disabled={pkgSaving || pkgName.trim().length < 2}
+                    onClick={() => void savePackage()}
+                    className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:bg-gray-300"
+                  >
+                    {pkgSaving ? "সেভ হচ্ছে..." : "সেভ"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPkgOpen(false)}
+                    className="rounded-md border border-gray-300 px-4 py-2 text-sm"
+                  >
+                    বাতিল
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500">
+                  এখনকার পণ্য, পরিমাণ ও দাম সেভ হবে। ক্রেতার তথ্য সেভ হবে না।
+                </p>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setPkgOpen(true);
+                  setPkgSaved(null);
+                }}
+                className="text-sm font-medium text-blue-700 hover:underline"
+              >
+                📦 প্যাকেজ হিসেবে সেভ করুন
+              </button>
+            )}
+            {pkgSaved && (
+              <p
+                className={`mt-2 text-sm ${
+                  pkgSaved.ok ? "text-green-700" : "text-red-600"
+                }`}
+              >
+                {pkgSaved.text}
+              </p>
+            )}
+          </div>
+        )}
         <div className="ml-auto max-w-sm space-y-3">
           <div className="flex items-center justify-between rounded-md bg-admin-navy px-4 py-3 text-white">
             <span className="text-sm">
