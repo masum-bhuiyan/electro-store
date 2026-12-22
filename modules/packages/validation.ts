@@ -63,3 +63,60 @@ export function validatePackage(payload: unknown): PackageCheck {
 
   return { ok: true, data: { name, items } };
 }
+export type PackageSettingsInput = {
+  name: string;
+  description: string | null;
+  minPercent: number;
+  showOnWebsite: boolean;
+  isActive: boolean;
+};
+
+export type PackageSettingsCheck =
+  | { ok: true; data: PackageSettingsInput }
+  | { ok: false; message: string };
+
+// প্যাকেজের সেটিংস (নাম, বিবরণ, ন্যূনতম শতাংশ, দেখানো, চালু) যাচাই
+export function validatePackageSettings(payload: unknown): PackageSettingsCheck {
+  const p = (payload ?? {}) as Record<string, unknown>;
+
+  const name = typeof p.name === "string" ? p.name.trim() : "";
+  if (name.length < 2 || name.length > 80) {
+    return { ok: false, message: "প্যাকেজের নাম ২ থেকে ৮০ অক্ষরের মধ্যে দিন।" };
+  }
+
+  const descRaw = typeof p.description === "string" ? p.description.trim() : "";
+  if (descRaw.length > 500) {
+    return { ok: false, message: "বিবরণ ৫০০ অক্ষরের বেশি হতে পারবে না।" };
+  }
+
+  const minPercent = Number(p.minPercent);
+  if (!Number.isInteger(minPercent) || minPercent < 1 || minPercent > 100) {
+    return { ok: false, message: "ন্যূনতম শতাংশ ১ থেকে ১০০-র মধ্যে পূর্ণসংখ্যা দিন।" };
+  }
+
+  return {
+    ok: true,
+    data: {
+      name,
+      description: descRaw === "" ? null : descRaw,
+      minPercent,
+      showOnWebsite: p.showOnWebsite === true,
+      isActive: p.isActive === true,
+    },
+  };
+}
+export type PackageLinesInput = {
+  items: PackageInput["items"];
+};
+
+export type PackageLinesCheck =
+  | { ok: true; data: PackageLinesInput }
+  | { ok: false; message: string };
+
+// প্যাকেজের লাইন তালিকা যাচাই (নাম ছাড়া, বাকি নিয়ম একই)
+export function validatePackageLines(payload: unknown): PackageLinesCheck {
+  const p = (payload ?? {}) as Record<string, unknown>;
+  const checked = validatePackage({ name: "ok", items: p.items });
+  if (!checked.ok) return { ok: false, message: checked.message };
+  return { ok: true, data: { items: checked.data.items } };
+}

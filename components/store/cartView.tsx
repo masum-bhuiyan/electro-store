@@ -8,6 +8,8 @@ import { imageUrl, isAllowedImageUrl } from "@/lib/images";
 import { en } from "@/lib/messages";
 import QtyInput from "@/components/store/qtyInput";
 import { itemUnitPrice } from "@/lib/cart-store";
+import ComboCartGroup from "@/components/store/comboCartGroup";
+import { clearCombos, useCombos } from "@/lib/combo-store";
 import {
   clearCart,
   MAX_PER_ITEM,
@@ -22,14 +24,17 @@ const stepBtn =
 
 export default function CartView() {
   const hydrated = useHydrated();
-  const { items, count, subtotal } = useCart();
+  const { items, count: itemCount, subtotal: itemsSubtotal } = useCart();
+  const combos = useCombos();
+  const count = itemCount + combos.count;
+  const subtotal = itemsSubtotal + combos.subtotal;
 
   // ব্রাউজারে কার্ট পড়ার আগে "খালি" দেখানো ভুল হবে
   if (!hydrated) {
     return <p className="py-10 text-center text-gray-600">{en.cart.loading}</p>;
   }
 
-  if (items.length === 0) {
+    if (items.length === 0 && combos.items.length === 0) {
     return (
       <div className="py-16 text-center">
         <p className="text-lg text-gray-700">{en.cart.empty}</p>
@@ -44,6 +49,9 @@ export default function CartView() {
     <div className="grid gap-8 lg:grid-cols-3">
       <div className="lg:col-span-2">
         <ul className="divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white">
+                    {combos.items.map((c) => (
+            <ComboCartGroup key={c.packageId} combo={c} />
+          ))}
           {items.map((item) => {
             const atMax = item.quantity >= MAX_PER_ITEM;
             const unit = itemUnitPrice(item);
@@ -144,7 +152,10 @@ export default function CartView() {
           </Link>
           <button
             type="button"
-            onClick={clearCart}
+              onClick={() => {
+              clearCart();
+              clearCombos();
+            }}
             className="inline-flex min-h-11 items-center text-sm font-semibold text-gray-600 underline hover:text-red-700"
           >
             {en.cart.clear}

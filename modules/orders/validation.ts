@@ -110,3 +110,63 @@ export function normalizeOrderNumber(raw: unknown): string | null {
   const s = raw.trim().toUpperCase().replace(/\s/g, "");
   return ORDER_NUMBER_PATTERN.test(s) ? s : null;
 }
+export type ComboLineInput = { variantId: string; quantity: number };
+export type ComboInput = { packageId: string; lines: ComboLineInput[] };
+
+// ব্রাউজার থেকে আসা কম্বোর তালিকা যাচাই। কম্বো না থাকলে খালি তালিকা, ভুল হলে null
+export function normalizeCombos(input: unknown): ComboInput[] | null {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input) || input.length > 5) return null;
+
+  const seen = new Set<string>();
+  const out: ComboInput[] = [];
+
+  for (const row of input) {
+    if (typeof row !== "object" || row === null) return null;
+    const { packageId, lines } = row as Record<string, unknown>;
+
+    if (
+      typeof packageId !== "string" ||
+      packageId.length === 0 ||
+      packageId.length > 50 ||
+      seen.has(packageId)
+    ) {
+      return null;
+    }
+    seen.add(packageId);
+
+    if (!Array.isArray(lines) || lines.length === 0 || lines.length > 100) {
+      return null;
+    }
+
+    // একই পণ্য দুইবার এলে পরিমাণ যোগ
+    const merged = new Map<string, number>();
+    for (const l of lines) {
+      if (typeof l !== "object" || l === null) return null;
+      const { variantId, quantity } = l as Record<string, unknown>;
+      if (
+        typeof variantId !== "string" ||
+        variantId.length === 0 ||
+        variantId.length > 50
+      ) {
+        return null;
+      }
+      if (
+        typeof quantity !== "number" ||
+        !Number.isInteger(quantity) ||
+        quantity < 1
+      ) {
+        return null;
+      }
+      merged.set(variantId, (merged.get(variantId) ?? 0) + quantity);
+    }
+
+    const comboLines: ComboLineInput[] = [];
+    for (const [variantId, quantity] of merged) {
+      if (quantity > MAX_QTY_PER_ITEM) return null;
+      comboLines.push({ variantId, quantity });
+    }
+    out.push({ packageId, lines: comboLines });
+  }
+  return out;
+}

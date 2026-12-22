@@ -10,6 +10,8 @@ import Icon from "@/components/ui/icon";
 import { closeCartDrawer, useCartDrawerOpen } from "@/lib/cart-drawer";
 import QtyInput from "@/components/store/qtyInput";
 import { itemUnitPrice } from "@/lib/cart-store";
+import ComboCartGroup from "@/components/store/comboCartGroup";
+import { useCombos } from "@/lib/combo-store";
 import {
   addToCart,
   MAX_PER_ITEM,
@@ -56,7 +58,10 @@ function Thumb({ src, name, size }: { src: string | null; name: string; size: nu
 export default function CartDrawer() {
   const open = useCartDrawerOpen();
   const pathname = usePathname();
-  const { items, count, subtotal } = useCart();
+  const { items, count: itemCount, subtotal: itemsSubtotal } = useCart();
+  const combos = useCombos();
+  const count = itemCount + combos.count;
+  const subtotal = itemsSubtotal + combos.subtotal;
   const [suggestions, setSuggestions] = useState<ProductListItem[]>([]);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -189,7 +194,7 @@ export default function CartDrawer() {
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          {items.length === 0 ? (
+               {items.length === 0 && combos.items.length === 0 ? (
             <div className="px-5 py-10 text-center">
               <p className="text-gray-700">{en.cart.empty}</p>
               <Link
@@ -202,6 +207,14 @@ export default function CartDrawer() {
             </div>
           ) : (
             <ul className="divide-y divide-gray-200 px-5">
+                            {combos.items.map((c) => (
+                <ComboCartGroup
+                  key={c.packageId}
+                  combo={c}
+                  compact
+                  onNavigate={closeCartDrawer}
+                />
+              ))}
               {items.map((item) => {
                 const atMax = item.quantity >= MAX_PER_ITEM;
                 const unit = itemUnitPrice(item);
@@ -306,7 +319,7 @@ export default function CartDrawer() {
           )}
         </div>
 
-        {items.length > 0 && (
+        {(items.length > 0 || combos.items.length > 0) && (
           <div className="border-t border-gray-200 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
             <div className="flex justify-between text-base font-bold text-brand-teal">
               <span>{en.cart.subtotal}</span>

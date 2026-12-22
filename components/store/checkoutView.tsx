@@ -14,6 +14,12 @@ import {
   useHydrated,
 } from "@/lib/cart-store";
 import {
+  clearCombos,
+  comboPricing,
+  removeCombo,
+  useCombos,
+} from "@/lib/combo-store";
+import {
   clearSavedCustomer,
   loadSavedCustomer,
   saveCustomer,
@@ -25,6 +31,7 @@ import { getZoneFee, isZone, ZONES, type Zone } from "@/lib/shipping";
 import {
   placeOrderAction,
   previewCartAction,
+  previewCombosAction,
 } from "@/app/(store)/checkout/actions";
 import type { CartPreview } from "@/modules/orders/preview-cart";
 import type { CustomerInput, FieldErrors } from "@/modules/orders/validation";
@@ -75,6 +82,8 @@ export default function CheckoutView() {
   const hydrated = useHydrated();
   const router = useRouter();
   const { items } = useCart();
+  const combos = useCombos();
+  const hasCombos = combos.items.length > 0;
 
   // আগের অর্ডারের তথ্য এই ডিভাইসে থাকলে ফর্ম আগে থেকেই ভরা থাকবে
   const [form, setForm] = useState<CustomerInput>(
@@ -99,7 +108,14 @@ export default function CheckoutView() {
 
   // সার্ভার থেকে কার্টের আসল দাম ও স্টক আনি, বদল থাকলে কার্ট ঠিক করি ও ক্রেতাকে জানাই
   useEffect(() => {
-    if (!hydrated || items.length === 0) return;
+    if (!hydrated) return;
+
+    // শুধু কম্বো থাকলে সাধারণ পণ্যের প্রিভিউ লাগে না
+    if (items.length === 0) {
+      setPreview({ lines: [], missing: [] });
+      return;
+    }
+
     let cancelled = false;
 
     previewCartAction(
@@ -148,6 +164,49 @@ export default function CheckoutView() {
     };
   }, [hydrated, items, refreshTick]);
 
+  // কম্বো এখনো পাওয়া যায় কিনা সার্ভারে দেখা। বন্ধ হয়ে গেলে কার্ট থেকে সরিয়ে জানাই
+  const comboKey = JSON.stringify(
+    combos.items.map((c) => [
+      c.packageId,
+      c.lines.map((l) => [l.variantId, l.quantity]),
+    ])
+  );
+  useEffect(() => {
+    if (!hydrated || combos.items.length === 0) return;
+    let cancelled = false;
+
+    previewCombosAction(
+      combos.items.map((c) => ({
+        packageId: c.packageId,
+        lines: c.lines.map((l) => ({
+          variantId: l.variantId,
+          quantity: l.quantity,
+        })),
+      }))
+    )
+      .then((res) => {
+        if (cancelled || !res) return;
+        if (res.goneIds.length > 0) {
+          const names = combos.items
+            .filter((c) => res.goneIds.includes(c.packageId))
+            .map((c) => c.name);
+          setNotices((prev) => [
+            ...prev,
+            ...names.map(
+              (n) => `Combo "${n}" is no longer available and was removed.`
+            ),
+          ]);
+          res.goneIds.forEach((id) => removeCombo(id));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, comboKey, refreshTick]);
+
   // যা সত্যিই কেনা যাবে: সার্ভারের দাম, স্টক ০ হলেও অর্ডার হবে
   const buyLines = preview
     ? preview.lines
@@ -164,9 +223,17 @@ export default function CheckoutView() {
 
   const imageById = new Map(items.map((i) => [i.variantId, i.image]));
 
-  const subtotal = round2(buyLines.reduce((sum, l) => sum + l.price * l.quantity, 0));
+  const itemsSubtotal = round2(
+    buyLines.reduce((sum, l) => sum + l.price * l.quantity, 0)
+  );
+  const comboSubtotal = round2(
+    combos.items.reduce((sum, c) => sum + comboPricing(c).total, 0)
+  );
+  const subtotal = round2(itemsSubtotal + comboSubtotal);
   const shippingFee = isZone(form.zone) ? getZoneFee(form.zone) : null;
   const total = shippingFee === null ? null : round2(subtotal + shippingFee);
+
+  const nothingToBuy = buyLines.length === 0 && !hasCombos;
 
   function setField(name: keyof CustomerInput, value: string) {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -174,7 +241,7 @@ export default function CheckoutView() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitLock.current || buyLines.length === 0) return;
+    if (submitLock.current || nothingToBuy) return;
 
     submitLock.current = true;
     setSubmitting(true);
@@ -187,6 +254,13 @@ export default function CheckoutView() {
       const result = await placeOrderAction({
         customer: form,
         items: buyLines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        combos: combos.items.map((c) => ({
+          packageId: c.packageId,
+          lines: c.lines.map((l) => ({
+            variantId: l.variantId,
+            quantity: l.quantity,
+          })),
+        })),
         expectedSubtotal: subtotal,
         idempotencyKey: keyRef.current,
       });
@@ -198,6 +272,7 @@ export default function CheckoutView() {
 
         setPlaced({ orderNumber: result.orderNumber, total: result.total });
         clearCart();
+        clearCombos();
         router.push(`/order/success/${result.orderNumber}`);
         return;
       }
@@ -254,7 +329,7 @@ export default function CheckoutView() {
     return <p className="py-10 text-center text-gray-600">{en.checkout.loading}</p>;
   }
 
-  if (items.length === 0) {
+  if (items.length === 0 && !hasCombos) {
     return (
       <div>
         {noticeBox}
@@ -445,6 +520,22 @@ export default function CheckoutView() {
                 </li>
               );
             })}
+
+            {combos.items.map((c) => (
+              <li key={c.packageId} className="flex items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block font-semibold text-brand-teal">
+                    {c.name}
+                  </span>
+                  <span className="block text-xs text-gray-600">
+                    Combo · {c.lines.length} products
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold text-brand-teal">
+                  {formatPrice(comboPricing(c).total)}
+                </span>
+              </li>
+            ))}
           </ul>
 
           <div className="mt-4 space-y-2 border-t border-gray-200 pt-4 text-sm">
@@ -475,7 +566,7 @@ export default function CheckoutView() {
 
           <button
             type="submit"
-            disabled={submitting || buyLines.length === 0}
+            disabled={submitting || nothingToBuy}
             className={`${buttonClass("primary", "lg")} mt-5 w-full`}
           >
             {submitting ? en.checkout.placing : en.checkout.placeOrder}

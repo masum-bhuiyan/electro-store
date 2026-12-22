@@ -3,8 +3,9 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getZoneFee, zoneAddressLabel } from "@/lib/shipping";
+import { priceCombos } from "@/modules/packages/order";
 import { variantLabel } from "./preview-cart";
-import type { CartLineInput, ValidCustomer } from "./validation";
+import type { CartLineInput, ComboInput, ValidCustomer } from "./validation";
 
 export type CreateOrderResult =
   | { ok: true; orderNumber: string; total: number }
@@ -76,10 +77,11 @@ async function phoneLimitMessage(phone: string): Promise<string | null> {
 export async function createOrder(params: {
   customer: ValidCustomer;
   items: CartLineInput[];
+  combos: ComboInput[];
   expectedSubtotal: number;
   idempotencyKey: string;
 }): Promise<CreateOrderResult> {
-  const { customer, items, expectedSubtotal, idempotencyKey } = params;
+  const { customer, items, combos, expectedSubtotal, idempotencyKey } = params;
 
   // একই key দিয়ে অর্ডার আগেই হয়ে থাকলে নতুন না বানিয়ে আগেরটাই দিই
   const existing = await findByKey(idempotencyKey);
@@ -109,30 +111,39 @@ export async function createOrder(params: {
         });
         const byId = new Map(variants.map((v) => [v.id, v]));
 
-        // variantId অনুযায়ী সাজাই, যাতে দুটো অর্ডার একে অপরকে আটকে না দেয়
-        const lines = items
-          .map((item) => {
-            const v = byId.get(item.variantId);
-            if (!v) {
-              throw new OrderError(
-                "UNAVAILABLE",
-                "কার্টের একটি পণ্য আর পাওয়া যায় না। কার্ট দেখে আবার চেষ্টা করুন।"
-              );
-            }
+        const normalLines = items.map((item) => {
+          const v = byId.get(item.variantId);
+          if (!v) {
+            throw new OrderError(
+              "UNAVAILABLE",
+              "কার্টের একটি পণ্য আর পাওয়া যায় না। কার্ট দেখে আবার চেষ্টা করুন।"
+            );
+          }
 
-            return {
-              variantId: v.id,
-              name: `${v.product.name} (${variantLabel(v)})`,
-              // পরিমাণ অনুযায়ী পাইকারি দাম, সার্ভারে হিসাব
-              unitPrice: new Prisma.Decimal(
-                unitPriceFor(Number(v.price), toWholesale(v), item.quantity)
-              ),
-              listPrice: v.price,
-              unitCost: v.costPrice,
-              quantity: item.quantity,
-            };
-          })
-          .sort((a, b) => (a.variantId < b.variantId ? -1 : 1));
+          return {
+            variantId: v.id,
+            name: `${v.product.name} (${variantLabel(v)})`,
+            // পরিমাণ অনুযায়ী পাইকারি দাম, সার্ভারে হিসাব
+            unitPrice: new Prisma.Decimal(
+              unitPriceFor(Number(v.price), toWholesale(v), item.quantity)
+            ),
+            listPrice: v.price,
+            unitCost: v.costPrice,
+            quantity: item.quantity,
+          };
+        });
+
+        // কম্বো: প্যাকেজ ডাটাবেস থেকে নিয়ে দাম ও ন্যূনতম শতাংশ সার্ভারে ঠিক হয়।
+        // শেষে সাধারণ আলাদা আলাদা লাইনই হয়, তাই স্টক, লাভ ও রিপোর্ট আগের মতো চলে
+        const comboResult = await priceCombos(tx, combos);
+        if (!comboResult.ok) {
+          throw new OrderError(comboResult.code, comboResult.message);
+        }
+
+        // variantId অনুযায়ী সাজাই, যাতে দুটো অর্ডার একে অপরকে আটকে না দেয়
+        const lines = [...normalLines, ...comboResult.lines].sort((a, b) =>
+          a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : 0
+        );
 
         // ২. সার্ভারের দামে হিসাব
         const subtotal = lines.reduce(
@@ -167,6 +178,11 @@ export async function createOrder(params: {
             shippingZone: customer.zone,
             originalShippingFee: shippingFee,
             total,
+            // অ্যাডমিন যেন বুঝতে পারে এটা কম্বো অর্ডার
+            notes:
+              comboResult.packageNames.length > 0
+                ? `কম্বো প্যাকেজ: ${comboResult.packageNames.join(", ")}`
+                : undefined,
             items: {
               create: lines.map((l) => ({
                 variantId: l.variantId,

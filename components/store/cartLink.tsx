@@ -3,10 +3,13 @@
 import Icon from "@/components/ui/icon";
 import { openCartDrawer } from "@/lib/cart-drawer";
 import { useCart } from "@/lib/cart-store";
+import { useCombos } from "@/lib/combo-store";
 import { en } from "@/lib/messages";
 
 export default function CartLink() {
-  const { count } = useCart();
+  const { count: itemCount } = useCart();
+  const combos = useCombos();
+  const count = itemCount + combos.count;
 
   return (
     <button

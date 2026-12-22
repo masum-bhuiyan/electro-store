@@ -3,10 +3,15 @@
 import { createOrder } from "@/modules/orders/create-order";
 import { previewCart, type CartPreview } from "@/modules/orders/preview-cart";
 import {
+  normalizeCombos,
   normalizeItems,
   validateCustomer,
   type FieldErrors,
 } from "@/modules/orders/validation";
+import {
+  previewCombos,
+  type CombosPreview,
+} from "@/modules/packages/order";
 
 export type PlaceOrderResult =
   | { ok: true; orderNumber: string; total: number }
@@ -18,7 +23,7 @@ export type PlaceOrderResult =
     }
   | {
       ok: false;
-            code:
+      code:
         | "UNAVAILABLE"
         | "OUT_OF_STOCK"
         | "PRICE_CHANGED"
@@ -36,6 +41,15 @@ export async function previewCartAction(
   return previewCart(items);
 }
 
+// কার্টের কম্বোগুলোর আসল দাম জানার জন্য
+export async function previewCombosAction(
+  rawCombos: unknown
+): Promise<CombosPreview | null> {
+  const combos = normalizeCombos(rawCombos);
+  if (!combos) return null;
+  return previewCombos(combos);
+}
+
 function invalid(message: string, fieldErrors: FieldErrors = {}): PlaceOrderResult {
   return { ok: false, code: "INVALID_INPUT", message, fieldErrors };
 }
@@ -45,8 +59,11 @@ export async function placeOrderAction(payload: unknown): Promise<PlaceOrderResu
     typeof payload === "object" && payload !== null ? payload : {}
   ) as Record<string, unknown>;
 
-  const items = normalizeItems(p.items);
-  if (!items) {
+  // সাধারণ পণ্য খালি হতে পারে, যদি কম্বো থাকে
+  const rawItems = Array.isArray(p.items) ? p.items : [];
+  const items = rawItems.length === 0 ? [] : normalizeItems(rawItems);
+  const combos = normalizeCombos(p.combos);
+  if (!items || !combos || items.length + combos.length === 0) {
     return invalid("কার্টে সমস্যা আছে। কার্ট পেজে ফিরে আবার চেষ্টা করুন।");
   }
 
@@ -68,6 +85,7 @@ export async function placeOrderAction(payload: unknown): Promise<PlaceOrderResu
   return createOrder({
     customer: customer.data,
     items,
+    combos,
     expectedSubtotal: expected,
     idempotencyKey: key,
   });
