@@ -675,3 +675,8 @@ model SalePackageItem {
   @@index([packageId])
   @@index([variantId])
 }
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

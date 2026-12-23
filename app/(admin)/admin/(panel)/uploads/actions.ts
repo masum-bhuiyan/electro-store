@@ -11,6 +11,7 @@ export type SignResult =
 export async function getUploadSignatureAction(target: UploadTarget): Promise<SignResult> {
   if (target === "blog") await requirePermission("blog.manage");
   else if (target === "product") await requirePermission("products.edit");
+    else if (target === "package") await requirePermission("products.edit");
   else return { ok: false, error: "ভুল ধরনের আপলোড।" };
 
   try {

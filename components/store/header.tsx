@@ -34,6 +34,9 @@ export default function Header() {
             <Link href="/products" className={linkClass}>
               {en.nav.shop}
             </Link>
+              <Link href="/combos" className={linkClass}>
+              Combos
+            </Link>
             <Link href="/#brands" className={linkClass}>
               {en.nav.brands}
             </Link>

@@ -42,11 +42,6 @@ export default function ComboCard({ combo }: { combo: ComboSummary }) {
         <p className="mt-2 text-lg font-bold text-brand-teal">
           {formatPrice(combo.total)}
         </p>
-        {combo.saving > 0 && (
-          <p className="text-xs font-semibold text-green-700">
-            Save {formatPrice(combo.saving)}
-          </p>
-        )}
       </div>
     </article>
   );

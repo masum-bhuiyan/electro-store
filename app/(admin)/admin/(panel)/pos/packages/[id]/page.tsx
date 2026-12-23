@@ -45,6 +45,7 @@ export default async function AdminPackageEditPage({ params }: Props) {
         initial={{
           name: pkg.name,
           description: pkg.description ?? "",
+          coverImage: pkg.coverImage ?? "",
           minPercent: pkg.minPercent,
           showOnWebsite: pkg.showOnWebsite,
           isActive: pkg.isActive,

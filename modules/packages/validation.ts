@@ -1,3 +1,4 @@
+import { isAllowedImageUrl } from "@/lib/images";
 export const MAX_PACKAGE_LINES = 100;
 const MAX_QTY = 100000;
 const MAX_PRICE = 10000000;
@@ -66,6 +67,7 @@ export function validatePackage(payload: unknown): PackageCheck {
 export type PackageSettingsInput = {
   name: string;
   description: string | null;
+  coverImage: string | null;
   minPercent: number;
   showOnWebsite: boolean;
   isActive: boolean;
@@ -75,7 +77,7 @@ export type PackageSettingsCheck =
   | { ok: true; data: PackageSettingsInput }
   | { ok: false; message: string };
 
-// প্যাকেজের সেটিংস (নাম, বিবরণ, ন্যূনতম শতাংশ, দেখানো, চালু) যাচাই
+// প্যাকেজের সেটিংস (নাম, বিবরণ, ছবি, ন্যূনতম শতাংশ, দেখানো, চালু) যাচাই
 export function validatePackageSettings(payload: unknown): PackageSettingsCheck {
   const p = (payload ?? {}) as Record<string, unknown>;
 
@@ -89,6 +91,11 @@ export function validatePackageSettings(payload: unknown): PackageSettingsCheck 
     return { ok: false, message: "বিবরণ ৫০০ অক্ষরের বেশি হতে পারবে না।" };
   }
 
+  const cover = typeof p.coverImage === "string" ? p.coverImage.trim() : "";
+  if (cover !== "" && (cover.length > 500 || !isAllowedImageUrl(cover))) {
+    return { ok: false, message: "ছবির লিংক ঠিক নেই।" };
+  }
+
   const minPercent = Number(p.minPercent);
   if (!Number.isInteger(minPercent) || minPercent < 1 || minPercent > 100) {
     return { ok: false, message: "ন্যূনতম শতাংশ ১ থেকে ১০০-র মধ্যে পূর্ণসংখ্যা দিন।" };
@@ -99,6 +106,7 @@ export function validatePackageSettings(payload: unknown): PackageSettingsCheck 
     data: {
       name,
       description: descRaw === "" ? null : descRaw,
+      coverImage: cover === "" ? null : cover,
       minPercent,
       showOnWebsite: p.showOnWebsite === true,
       isActive: p.isActive === true,

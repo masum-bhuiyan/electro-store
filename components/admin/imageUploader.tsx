@@ -5,7 +5,7 @@ import { getUploadSignatureAction } from "@/app/(admin)/admin/(panel)/uploads/ac
 import { isAllowedImageUrl } from "@/lib/images";
 
 type Props = {
-  target: "blog" | "product";
+    target: "blog" | "product" | "package";
   onUploaded: (url: string) => void;
   multiple?: boolean;
   label?: string;

@@ -36,6 +36,7 @@ export async function updatePackageSettings(
     data: {
       name: data.name,
       description: data.description,
+      coverImage: data.coverImage,
       minPercent: data.minPercent,
       showOnWebsite: data.showOnWebsite,
       isActive: data.isActive,

@@ -7,6 +7,7 @@ import { en } from "@/lib/messages";
 
 const LINKS = [
   { href: "/products", label: en.nav.shop },
+  { href: "/combos", label: "Combos" },
   { href: "/#brands", label: en.nav.brands },
   { href: "/blog", label: en.nav.blog },
   { href: "/contact", label: en.nav.contact },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import BrandStrip from "@/components/store/brandStrip";
 import CategoryGrid from "@/components/store/categoryGrid";
+import ComboSection from "@/components/store/comboSection";
 import Hero from "@/components/store/hero";
 import ProductSection from "@/components/store/productSection";
 import YoutubeSection from "@/components/store/youtubeSection";
@@ -15,6 +16,7 @@ import {
 import { en } from "@/lib/messages";
 import { SHOP_NAME } from "@/lib/site";
 import { getStoreCategories } from "@/modules/catalog/queries";
+import { getWebsiteCombos } from "@/modules/packages/queries";
 import { getBestSelling, getRandomProducts } from "@/modules/products/bestSelling";
 import { getProducts } from "@/modules/products/queries";
 
@@ -27,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [categories, best, categorySections] = await Promise.all([
+  const [categories, best, categorySections, combos] = await Promise.all([
     getStoreCategories(),
     getBestSelling(BEST_SELLING_COUNT),
     Promise.all(
@@ -40,6 +42,7 @@ export default async function HomePage() {
         ),
       }))
     ),
+    getWebsiteCombos(),
   ]);
 
   // "Just For You"-তে আগের সেকশনের প্রোডাক্ট আবার আসবে না
@@ -65,6 +68,7 @@ export default async function HomePage() {
     <>
       <Hero />
       <CategoryGrid categories={categories} />
+      <ComboSection combos={combos.slice(0, 4)} />
 
       {blocks.map((b, i) => (
         <ProductSection

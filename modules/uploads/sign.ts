@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-
-export type UploadTarget = "blog" | "product";
+export type UploadTarget = "blog" | "product" | "package";
 
 export type UploadSignature = {
   cloudName: string;
@@ -14,6 +13,7 @@ export type UploadSignature = {
 const FOLDERS: Record<UploadTarget, string> = {
   blog: "bhuiyantools/blog",
   product: "bhuiyantools/products",
+    package: "bhuiyantools/packages",
 };
 
 const ALLOWED_FORMATS = "jpg,png,webp";

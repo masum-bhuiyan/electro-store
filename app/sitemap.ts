@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 import { getStoreCategories } from "@/modules/catalog/queries";
+import { getWebsiteCombos } from "@/modules/packages/queries";
 import { getSitemapProducts } from "@/modules/products/queries";
 
 // প্রোডাক্ট বদলালে সাইটম্যাপও বদলাতে হবে, তাই প্রতিবার নতুন করে বানাই
@@ -17,9 +18,10 @@ const INFO_PATHS = [
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, categories] = await Promise.all([
+  const [products, categories, combos] = await Promise.all([
     getSitemapProducts(),
     getStoreCategories(),
+    getWebsiteCombos(),
   ]);
 
   // প্রধান ও সাব-ক্যাটাগরি (শুধু যেগুলোতে চালু প্রোডাক্ট আছে)
@@ -31,6 +33,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: SITE_URL, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/products`, changeFrequency: "daily", priority: 0.8 },
+    ...(combos.length > 0
+      ? [
+          {
+            url: `${SITE_URL}/combos`,
+            changeFrequency: "weekly" as const,
+            priority: 0.8,
+          },
+        ]
+      : []),
+    ...combos.map((c) => ({
+      url: `${SITE_URL}/combos/${c.slug}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
     ...categorySlugs.map((slug) => ({
       url: `${SITE_URL}/category/${slug}`,
       changeFrequency: "weekly" as const,

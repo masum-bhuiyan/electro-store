@@ -1,6 +1,8 @@
 import Link from "next/link";
+import HomeComboToggle from "@/components/admin/homeComboToggle";
 import { requirePermission } from "@/modules/auth/session";
 import { getAdminPackages } from "@/modules/packages/manage";
+import { getShowHomeCombos } from "@/modules/settings/site";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +13,10 @@ function taka(n: number): string {
 export default async function AdminPackagesPage() {
   await requirePermission("products.edit");
 
-  const items = await getAdminPackages();
+  const [items, showHomeCombos] = await Promise.all([
+    getAdminPackages(),
+    getShowHomeCombos(),
+  ]);
 
   return (
     <div>
@@ -23,6 +28,10 @@ export default async function AdminPackagesPage() {
         >
           POS-এ নতুন প্যাকেজ বানান
         </Link>
+      </div>
+
+      <div className="mb-4">
+        <HomeComboToggle initial={showHomeCombos} />
       </div>
 
       <p className="mb-3 text-sm text-gray-500">

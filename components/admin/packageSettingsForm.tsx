@@ -1,8 +1,11 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { updatePackageSettingsAction } from "@/app/(admin)/admin/(panel)/pos/packages/actions";
+import ImageUploader from "@/components/admin/imageUploader";
+import { imageUrl } from "@/lib/images";
 
 const inputClass =
   "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none";
@@ -10,6 +13,7 @@ const inputClass =
 export type PackageSettingsInitial = {
   name: string;
   description: string;
+  coverImage: string;
   minPercent: number;
   showOnWebsite: boolean;
   isActive: boolean;
@@ -27,6 +31,7 @@ export default function PackageSettingsForm({
 
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
+  const [coverImage, setCoverImage] = useState(initial.coverImage);
   const [minPercent, setMinPercent] = useState(String(initial.minPercent));
   const [showOnWebsite, setShowOnWebsite] = useState(initial.showOnWebsite);
   const [isActive, setIsActive] = useState(initial.isActive);
@@ -43,6 +48,7 @@ export default function PackageSettingsForm({
       const result = await updatePackageSettingsAction(id, {
         name,
         description,
+        coverImage,
         minPercent,
         showOnWebsite,
         isActive,
@@ -88,6 +94,39 @@ export default function PackageSettingsForm({
           className={inputClass}
         />
       </label>
+
+      <div>
+        <span className="mb-1 block text-sm font-medium text-gray-700">
+          কভার ছবি (ঐচ্ছিক)
+        </span>
+        {coverImage && (
+          <img
+            src={imageUrl(coverImage, 240)}
+            alt="কভার ছবি"
+            className="mb-2 h-32 w-32 rounded-md border border-gray-200 object-contain"
+          />
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <ImageUploader
+            target="package"
+            onUploaded={setCoverImage}
+            label={coverImage ? "ছবি বদলান" : "ছবি আপলোড করুন"}
+          />
+          {coverImage && (
+            <button
+              type="button"
+              onClick={() => setCoverImage("")}
+              className="min-h-11 text-sm text-red-600 hover:underline"
+            >
+              ছবি সরান
+            </button>
+          )}
+        </div>
+        <span className="mt-1 block text-xs text-gray-500">
+          ছবি না দিলে প্রথম পণ্যের ছবি দেখানো হবে। আপলোডের পর &quot;সেভ করুন&quot;
+          চাপতে হবে।
+        </span>
+      </div>
 
       <label className="block max-w-xs">
         <span className="mb-1 block text-sm font-medium text-gray-700">

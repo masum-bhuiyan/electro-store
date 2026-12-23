@@ -8,6 +8,9 @@ import type { SaleVariantRow } from "@/modules/sales/search";
 const inputClass =
   "rounded-md border border-gray-300 bg-white px-2 py-2 text-sm focus:border-blue-600 focus:outline-none";
 
+const moveClass =
+  "h-10 w-9 rounded-md border border-gray-300 text-base hover:bg-blue-50 disabled:opacity-30";
+
 export type EditorLine = {
   variantId: string;
   name: string;
@@ -65,6 +68,35 @@ export default function PackageLinesEditor({
     );
     setDirty(true);
     setMsg(null);
+  }
+
+  // from জায়গার লাইনটা তুলে to জায়গায় বসায়
+  function move(from: number, to: number) {
+    const target = Math.max(0, Math.min(lines.length - 1, to));
+    if (target === from) return;
+    setLines((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+    setDirty(true);
+    setMsg(null);
+  }
+
+  // সিরিয়ালের ঘরে লেখা নম্বর অনুযায়ী সরানো
+  function moveToSerial(from: number, input: HTMLInputElement) {
+    const serial = Number(input.value);
+    if (!Number.isInteger(serial) || serial < 1) {
+      input.value = String(from + 1);
+      return;
+    }
+    const target = Math.min(lines.length, serial) - 1;
+    if (target === from) {
+      input.value = String(from + 1);
+      return;
+    }
+    move(from, target);
   }
 
   function remove(variantId: string) {
@@ -160,9 +192,10 @@ export default function PackageLinesEditor({
       )}
 
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[620px] text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
             <tr>
+              <th className="px-2 py-2 font-medium">সিরিয়াল</th>
               <th className="px-2 py-2 font-medium">পণ্য</th>
               <th className="px-2 py-2 font-medium">পরিমাণ</th>
               <th className="px-2 py-2 font-medium">প্যাকেজ দাম</th>
@@ -172,7 +205,7 @@ export default function PackageLinesEditor({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {lines.map((l) => {
+            {lines.map((l, index) => {
               const qty = Number(l.quantity) || 0;
               const unit = Number(l.unitPrice) || 0;
               return (
@@ -180,6 +213,40 @@ export default function PackageLinesEditor({
                   key={l.variantId}
                   className={l.productActive ? "" : "bg-red-50"}
                 >
+                  <td className="px-2 py-2">
+                    <div className="flex items-center gap-1">
+                      <input
+                        key={index}
+                        type="text"
+                        inputMode="numeric"
+                        defaultValue={index + 1}
+                        onBlur={(e) => moveToSerial(index, e.currentTarget)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
+                        aria-label="সিরিয়াল"
+                        className={`${inputClass} w-12 text-center`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => move(index, index - 1)}
+                        disabled={index === 0}
+                        aria-label="উপরে নিন"
+                        className={moveClass}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => move(index, index + 1)}
+                        disabled={index === lines.length - 1}
+                        aria-label="নিচে নিন"
+                        className={moveClass}
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  </td>
                   <td className="px-2 py-2">
                     {l.name}
                     {!l.productActive && (
