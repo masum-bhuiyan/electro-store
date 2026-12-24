@@ -1,6 +1,7 @@
 import CartDrawer from "@/components/store/cartDrawer";
 import Footer from "@/components/store/footer";
 import Header from "@/components/store/header";
+import TrackingScripts from "@/components/store/trackingScripts";
 
 export default function StoreLayout({
   children,
@@ -13,6 +14,7 @@ export default function StoreLayout({
       <main className="mx-auto min-h-[60vh] max-w-6xl px-4 py-8">{children}</main>
       <Footer />
       <CartDrawer />
+      <TrackingScripts />
     </>
   );
 }

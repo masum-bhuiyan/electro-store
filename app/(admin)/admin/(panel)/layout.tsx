@@ -100,8 +100,11 @@ export default async function PanelLayout({
     },
     {
       title: "সেটিংস",
-      items: [{ label: "কর্মচারী", href: "/admin/staff" }],
-      show: [can("staff.manage")],
+      items: [
+        { label: "কর্মচারী", href: "/admin/staff" },
+        { label: "Ads ও Tracking", href: "/admin/settings/tracking" },
+      ],
+      show: [can("staff.manage"), can("staff.manage")],
     },
   ];
 

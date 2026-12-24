@@ -1,6 +1,7 @@
 import CartDrawer from "@/components/store/cartDrawer";
 import Footer from "@/components/store/footer";
 import Header from "@/components/store/header";
+import TrackingScripts from "@/components/store/trackingScripts";
 import WhatsAppFloat from "@/components/store/whatsappFloat";
 
 export default function HomeLayout({
@@ -15,6 +16,7 @@ export default function HomeLayout({
       <Footer />
       <CartDrawer />
       <WhatsAppFloat />
+      <TrackingScripts />
     </>
   );
 }
