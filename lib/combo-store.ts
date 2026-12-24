@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { priceCombo, type ComboPricing } from "@/lib/combo";
 import type { WholesaleData } from "@/lib/wholesale";
+import { trackEvent } from "@/lib/pixel";
 
 export type CartComboLine = {
   variantId: string;
@@ -145,6 +146,17 @@ export function addComboToCart(combo: CartCombo) {
   if (lines.length === 0) return;
   const rest = getSnapshot().filter((c) => c.packageId !== combo.packageId);
   setCombos([...rest, { ...combo, lines }]);
+    const total = comboPricing({ ...combo, lines }).total;
+  trackEvent(
+    "cart",
+    lines.map((l) => ({
+      id: l.variantId,
+      name: l.name,
+      price: l.packagePrice,
+      quantity: l.quantity,
+    })),
+    total
+  );
 }
 
 export function removeCombo(packageId: string) {

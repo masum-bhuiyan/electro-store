@@ -25,6 +25,7 @@ import {
   saveCustomer,
 } from "@/lib/customer-memory";
 import { formatPrice } from "@/lib/format";
+import { trackEvent } from "@/lib/pixel";
 import { imageUrl, isAllowedImageUrl } from "@/lib/images";
 import { en } from "@/lib/messages";
 import { getZoneFee, isZone, ZONES, type Zone } from "@/lib/shipping";
@@ -269,6 +270,28 @@ export default function CheckoutView() {
         // অর্ডার হয়ে গেলে পরের বারের জন্য তথ্য এই ডিভাইসে রাখি (বা মুছি)
         if (remember) saveCustomer(form);
         else clearSavedCustomer();
+
+                trackEvent(
+          "purchase",
+          [
+            ...buyLines.map((l) => ({
+              id: l.variantId,
+              name: l.name,
+              price: l.price,
+              quantity: l.quantity,
+            })),
+            ...combos.items.flatMap((c) =>
+              c.lines.map((l) => ({
+                id: l.variantId,
+                name: l.name,
+                price: l.packagePrice,
+                quantity: l.quantity,
+              }))
+            ),
+          ],
+          subtotal,
+          result.orderNumber
+        );
 
         setPlaced({ orderNumber: result.orderNumber, total: result.total });
         clearCart();

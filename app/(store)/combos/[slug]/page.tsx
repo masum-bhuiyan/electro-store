@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import ComboBuilder from "@/components/store/comboBuilder";
 import { imageUrl } from "@/lib/images";
 import { SHOP_NAME } from "@/lib/site";
+import PixelView from "@/components/store/pixelView";
 import { getWebsiteComboBySlug } from "@/modules/packages/queries";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,15 @@ export default async function ComboDetailPage({ params }: Props) {
       </nav>
 
       <ComboBuilder pkg={pkg} />
+            <PixelView
+        items={pkg.lines.map((l) => ({
+          id: l.variantId,
+          name: l.name,
+          price: l.packagePrice,
+          quantity: l.quantity,
+        }))}
+        value={pkg.total}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import Icon from "@/components/ui/icon";
 import { imageUrl, isAllowedImageUrl } from "@/lib/images";
 import { en } from "@/lib/messages";
 import { SHOP_NAME } from "@/lib/site";
+import PixelView from "@/components/store/pixelView";
 import { getProductBySlug, getRelatedProducts } from "@/modules/products/queries";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,19 @@ export default async function ProductDetailPage({ params }: Props) {
 
   return (
     <div>
+            {product.variants[0] && (
+        <PixelView
+          items={[
+            {
+              id: product.variants[0].id,
+              name: product.name,
+              price: product.variants[0].price,
+              quantity: 1,
+            },
+          ]}
+          value={product.variants[0].price}
+        />
+      )}
       <nav aria-label="Breadcrumb" className="mb-6 text-sm text-gray-600">
         <Link href="/" className="hover:text-brand-blue">
           {en.category.home}

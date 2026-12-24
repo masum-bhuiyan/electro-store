@@ -1,5 +1,5 @@
 "use client";
-
+import { trackEvent } from "@/lib/pixel";
 import { useSyncExternalStore } from "react";
 import { unitPriceFor, type WholesaleData } from "@/lib/wholesale";
 
@@ -117,19 +117,27 @@ function clampQty(quantity: number): number {
 export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1) {
   const current = getSnapshot();
   const existing = current.find((i) => i.variantId === item.variantId);
+  const q = clampQty(existing ? existing.quantity + quantity : quantity);
+  if (q <= 0) return;
 
   if (existing) {
-        const q = clampQty(existing.quantity + quantity);
-    if (q <= 0) return;
     setCart(
       current.map((i) =>
         i.variantId === item.variantId ? { ...i, ...item, quantity: q } : i
       )
     );
   } else {
-       const q = clampQty(quantity);
-    if (q <= 0) return;
     setCart([...current, { ...item, quantity: q }]);
+  }
+
+  const added = q - (existing?.quantity ?? 0);
+  if (added > 0) {
+    const price = itemUnitPrice({ ...item, quantity: q });
+    trackEvent(
+      "cart",
+      [{ id: item.variantId, name: item.name, price, quantity: added }],
+      price * added
+    );
   }
 }
 
