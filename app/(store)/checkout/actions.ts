@@ -1,5 +1,6 @@
 "use server";
 
+import { sendPurchaseEvent } from "@/modules/meta/capi";
 import { createOrder } from "@/modules/orders/create-order";
 import { previewCart, type CartPreview } from "@/modules/orders/preview-cart";
 import {
@@ -82,11 +83,26 @@ export async function placeOrderAction(payload: unknown): Promise<PlaceOrderResu
     return invalid("অনুরোধে সমস্যা হয়েছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।");
   }
 
-  return createOrder({
+  const result = await createOrder({
     customer: customer.data,
     items,
     combos,
     expectedSubtotal: expected,
     idempotencyKey: key,
   });
+
+  // অর্ডার সফল হলে তবেই Meta-কে জানানো
+  if (result.ok) {
+    await sendPurchaseEvent({
+      orderNumber: result.orderNumber,
+      value: expected,
+      phone: customer.data.phone,
+      contentIds: [
+        ...items.map((i) => i.variantId),
+        ...combos.flatMap((c) => c.lines.map((l) => l.variantId)),
+      ],
+    });
+  }
+
+  return result;
 }
