@@ -180,11 +180,24 @@ async function checkReferences(
   });
   if (!category) errors.categoryId = "এই ক্যাটাগরি পাওয়া যায়নি";
 
-  const brand = await tx.brand.findUnique({
-    where: { id: data.brandId },
-    select: { id: true },
-  });
-  if (!brand) errors.brandId = "এই ব্র্যান্ড পাওয়া যায়নি";
+  if (!data.brandId) {
+    const other =
+      (await tx.brand.findFirst({
+        where: { name: { equals: "Others", mode: "insensitive" } },
+        select: { id: true },
+      })) ??
+      (await tx.brand.create({
+        data: { name: "Others", slug: "others" },
+        select: { id: true },
+      }));
+    data.brandId = other.id;
+  } else {
+    const brand = await tx.brand.findUnique({
+      where: { id: data.brandId },
+      select: { id: true },
+    });
+    if (!brand) errors.brandId = "এই ব্র্যান্ড পাওয়া যায়নি";
+  }
 
   if (Object.keys(errors).length > 0) throw new ProductError(errors);
 }
@@ -339,7 +352,8 @@ export async function setProductActive(
   isActive: boolean
 ): Promise<boolean> {
   const result = await prisma.product.updateMany({
-    where: { id },
+    // দাম ছাড়া পণ্য চালু করা যাবে না
+    where: { id, ...(isActive ? { variants: { every: { price: { gt: 0 } } } } : {}) },
     data: { isActive },
   });
   return result.count === 1;

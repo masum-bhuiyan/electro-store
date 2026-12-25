@@ -21,6 +21,7 @@ export type ProductInput = {
   description: string;
   model: string | null;
   categoryId: string;
+  // খালি থাকলে সেভের সময় "Others" বসে
   brandId: string;
   warrantyMonths: number;
   isActive: boolean;
@@ -74,7 +75,7 @@ export function validateProduct(input: unknown): ProductValidation {
   if (name.length < 2 || name.length > 150) {
     errors.name = "নাম ২ থেকে ১৫০ অক্ষরের মধ্যে লিখুন";
   }
-    const memoText = str(raw.memoName);
+  const memoText = str(raw.memoName);
   if (memoText.length > 80) {
     errors.memoName = "মেমো নাম ৮০ অক্ষরের বেশি হতে পারবে না";
   }
@@ -101,9 +102,10 @@ export function validateProduct(input: unknown): ProductValidation {
     errors.categoryId = "ক্যাটাগরি বাছাই করুন";
   }
 
+  // ব্র্যান্ড ঐচ্ছিক
   const brandId = str(raw.brandId);
-  if (!brandId || brandId.length > 50) {
-    errors.brandId = "ব্র্যান্ড বাছাই করুন";
+  if (brandId.length > 50) {
+    errors.brandId = "ব্র্যান্ড ঠিক নেই";
   }
 
   const warrantyMonths = parseInteger(raw.warrantyMonths, 120);
@@ -120,7 +122,7 @@ export function validateProduct(input: unknown): ProductValidation {
     for (const item of rawImages) {
       const url = str(item);
       if (!url) continue;
-            if (!isAllowedImageUrl(url)) {
+      if (!isAllowedImageUrl(url)) {
         errors.images =
           "শুধু Cloudinary-র ছবির লিংক চলবে (https://res.cloudinary.com/.../image/upload/... ধরনের)";
         break;
@@ -193,7 +195,7 @@ export function validateProduct(input: unknown): ProductValidation {
           seenSku.add(sku);
         }
       }
-            let barcode: string | null = null;
+      let barcode: string | null = null;
       const barcodeText = str(r.barcode);
       if (barcodeText) {
         if (barcodeText.length > 40 || !/^[A-Za-z0-9._-]+$/.test(barcodeText)) {
@@ -213,8 +215,10 @@ export function validateProduct(input: unknown): ProductValidation {
       const storage = str(r.storage);
       if (storage.length > 30) errors[p + "storage"] = "সর্বোচ্চ ৩০ অক্ষর";
 
-      const price = parseMoney(r.price);
-      if (price === null || price <= 0) {
+      // দাম ঐচ্ছিক: ফাঁকা হলে ০, আর পণ্য সাইটে বন্ধ থাকবে
+      const priceBlank = isBlank(r.price);
+      const price = priceBlank ? 0 : parseMoney(r.price);
+      if (!priceBlank && (price === null || price <= 0)) {
         errors[p + "price"] = "সঠিক দাম দিন (দশমিকের পর সর্বোচ্চ ২ অঙ্ক)";
       }
 
@@ -223,11 +227,13 @@ export function validateProduct(input: unknown): ProductValidation {
         comparePrice = parseMoney(r.comparePrice);
         if (comparePrice === null) {
           errors[p + "comparePrice"] = "সঠিক দাম দিন";
+        } else if (priceBlank) {
+          errors[p + "comparePrice"] = "কাটা দাম দিতে হলে আগে দাম দিন";
         } else if (price !== null && comparePrice <= price) {
           errors[p + "comparePrice"] = "কাটা দাম বর্তমান দামের চেয়ে বেশি হতে হবে";
         }
       }
-            const wholesale = parseWholesale(price, r);
+      const wholesale = parseWholesale(price, r);
       for (const [field, message] of Object.entries(wholesale.errors)) {
         errors[p + field] = message;
       }
@@ -278,7 +284,8 @@ export function validateProduct(input: unknown): ProductValidation {
       categoryId,
       brandId,
       warrantyMonths,
-      isActive: raw.isActive === true,
+      // দাম ছাড়া কোনো ভ্যারিয়ান্ট থাকলে সাইটে চালু হবে না
+      isActive: raw.isActive === true && variants.every((v) => v.price > 0),
       isFeatured: raw.isFeatured === true,
       images,
       specs,

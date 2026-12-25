@@ -421,7 +421,7 @@ export default function ProductForm({
             </select>
           </Field>
 
-          <Field label="ব্র্যান্ড" error={errors.brandId}>
+          <Field label="ব্র্যান্ড (ঐচ্ছিক)" error={errors.brandId} hint="না বাছলে Others হবে">
             <select
               value={form.brandId}
               onChange={(e) => setField("brandId", e.target.value)}
@@ -573,7 +573,7 @@ export default function ProductForm({
             </Field>
 
             <div className="grid gap-3 sm:grid-cols-4">
-              <Field label="দাম (৳)" error={errors[`variants.${i}.price`]}>
+              <Field label="দাম (৳, ঐচ্ছিক)" error={errors[`variants.${i}.price`]} hint="ফাঁকা রাখলে পণ্য সাইটে দেখাবে না">
                 <input
                   type="text"
                   inputMode="decimal"
