@@ -141,8 +141,7 @@ export default async function PanelLayout({
         </div>
       }
     >
-       <AdminLangProvider lang={lang}>{children}</AdminLangProvider>
-      {children}
+      <AdminLangProvider lang={lang}>{children}</AdminLangProvider>
     </AdminShell>
   );
 }
