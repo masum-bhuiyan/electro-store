@@ -2,16 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { AdminText } from "@/lib/adminText";
 
 type Key = "today" | "yesterday" | "week" | "month" | "custom";
 
-const OPTIONS: { value: Key; label: string }[] = [
-  { value: "today", label: "আজ" },
-  { value: "yesterday", label: "গতকাল" },
-  { value: "week", label: "গত ৭ দিন" },
-  { value: "month", label: "এই মাস" },
-  { value: "custom", label: "কাস্টম তারিখ" },
-];
+const KEYS: Key[] = ["today", "yesterday", "week", "month", "custom"];
 
 const field =
   "rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none";
@@ -21,11 +16,13 @@ export default function DashboardRange({
   from,
   to,
   today,
+  text,
 }: {
   current: Key;
   from: string;
   to: string;
   today: string;
+  text: AdminText["dash"]["ranges"];
 }) {
   const router = useRouter();
   const [key, setKey] = useState<Key>(current);
@@ -47,12 +44,12 @@ export default function DashboardRange({
       <select
         value={key}
         onChange={(e) => onSelect(e.target.value as Key)}
-        aria-label="সময় বাছুন"
+        aria-label={text.choose}
         className={`${field} font-medium`}
       >
-        {OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
+        {KEYS.map((k) => (
+          <option key={k} value={k}>
+            {text[k]}
           </option>
         ))}
       </select>
@@ -66,7 +63,7 @@ export default function DashboardRange({
             onChange={(e) => setF(e.target.value)}
             className={field}
           />
-          <span className="text-sm text-gray-500">থেকে</span>
+          <span className="text-sm text-gray-500">{text.to}</span>
           <input
             type="date"
             value={t}
@@ -79,7 +76,7 @@ export default function DashboardRange({
             onClick={applyCustom}
             className="rounded-md bg-brand-blue px-4 py-2 text-sm font-medium text-white hover:opacity-90"
           >
-            দেখুন
+            {text.show}
           </button>
         </>
       )}

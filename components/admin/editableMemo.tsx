@@ -1,3 +1,4 @@
+import { useAdminText } from "@/components/admin/adminLangProvider";
 import ShopHeader from "@/components/admin/shopHeader";
 import type { SaleVariantRow } from "@/modules/sales/search";
 
@@ -37,6 +38,8 @@ export default function EditableMemo({
   onRemove: (id: string) => void;
   children: React.ReactNode;
 }) {
+  const t = useAdminText().memo;
+
   return (
     <div className="rounded-xl border border-gray-300 bg-white p-4 shadow-sm sm:p-6">
       <div style={{ zoom: 0.75 }}>
@@ -49,15 +52,13 @@ export default function EditableMemo({
           {customerPhone && <p>{customerPhone}</p>}
         </div>
         <div className="text-right">
-          <p className="font-mono font-bold">{saleNumber ?? "কনফার্মের পর নম্বর"}</p>
+          <p className="font-mono font-bold">{saleNumber ?? t.numberLater}</p>
           <p>{dateText}</p>
         </div>
       </div>
 
       {lines.length === 0 && (
-        <p className="py-8 text-center text-gray-500">
-          উপরে পণ্য খুঁজুন বা স্ক্যান করুন, সরাসরি এখানে যোগ হবে।
-        </p>
+        <p className="py-8 text-center text-gray-500">{t.empty}</p>
       )}
 
       {lines.map((l, idx) => {
@@ -77,7 +78,7 @@ export default function EditableMemo({
                   {idx + 1}. {l.name}
                 </p>
                 <p className="text-xs text-gray-500">
-                  স্টক {l.stock} · আসল দাম {taka(l.price)}
+                  {t.stock} {l.stock} · {t.listPrice} {taka(l.price)}
                 </p>
               </div>
 
@@ -86,7 +87,7 @@ export default function EditableMemo({
                   type="button"
                   onClick={() => onStep(l, -1)}
                   disabled={qty <= 1}
-                  aria-label="কমান"
+                  aria-label={t.decrease}
                   className={`${stepClass} rounded-l-md`}
                 >
                   −
@@ -96,14 +97,14 @@ export default function EditableMemo({
                   inputMode="numeric"
                   value={l.quantity}
                   onChange={(e) => onChange(l.id, { quantity: e.target.value })}
-                  aria-label="পরিমাণ"
+                  aria-label={t.quantity}
                   className="h-10 w-12 border-y border-gray-300 text-center text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => onStep(l, 1)}
                   disabled={qty >= l.stock}
-                  aria-label="বাড়ান"
+                  aria-label={t.increase}
                   className={`${stepClass} rounded-r-md`}
                 >
                   +
@@ -115,7 +116,7 @@ export default function EditableMemo({
                 inputMode="decimal"
                 value={l.unitPrice}
                 onChange={(e) => onChange(l.id, { unitPrice: e.target.value })}
-                aria-label="দাম"
+                aria-label={t.price}
                 className={`${boxClass} w-24 text-right`}
               />
               <p className="ml-auto w-20 text-right text-sm font-semibold">
@@ -124,7 +125,7 @@ export default function EditableMemo({
               <button
                 type="button"
                 onClick={() => onRemove(l.id)}
-                aria-label="বাদ দিন"
+                aria-label={t.remove}
                 className="h-10 w-9 text-lg text-red-600"
               >
                 ✕
@@ -132,13 +133,11 @@ export default function EditableMemo({
             </div>
 
             {qty > l.stock && (
-              <p className="text-xs text-red-600">স্টকে মাত্র {l.stock}টি আছে।</p>
+              <p className="text-xs text-red-600">{t.onlyInStock(l.stock)}</p>
             )}
             {isLoss && (
               <p className="text-xs font-medium text-red-600">
-                {lossAmount !== null
-                  ? `কেনা দামের চেয়ে ${taka(lossAmount)} কম, লোকসান হচ্ছে।`
-                  : "এই দামে লোকসান হচ্ছে।"}
+                {lossAmount !== null ? t.lossBy(taka(lossAmount)) : t.loss}
               </p>
             )}
           </div>

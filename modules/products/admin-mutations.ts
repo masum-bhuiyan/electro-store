@@ -314,6 +314,29 @@ export async function updateProduct(
                 ...(v.sku !== null ? { sku: v.sku } : {}),
               },
             });
+            
+            if (v.stockChange) {
+              const { from, to } = v.stockChange;
+              // ফর্ম খোলার পর স্টক না বদলালে তবেই নতুন সংখ্যা বসবে
+              const changed = await tx.productVariant.updateMany({
+                where: { id: v.id, stock: from },
+                data: { stock: to },
+              });
+              if (changed.count !== 1) {
+                throw new ProductError(
+                  {},
+                  "এর মধ্যে স্টক বদলে গেছে (বিক্রয় বা অর্ডার)। পেজ রিফ্রেশ করে আবার দিন।"
+                );
+              }
+              await tx.stockMovement.create({
+                data: {
+                  variantId: v.id,
+                  change: to - from,
+                  reason: "ADJUSTMENT",
+                  note: "Product edit (owner)",
+                },
+              });
+            }
           } else {
             // নতুন ভ্যারিয়ান্ট: অনুমতি না থাকলে কেনা দাম খালি (null) থাকবে
             const created = await tx.productVariant.create({

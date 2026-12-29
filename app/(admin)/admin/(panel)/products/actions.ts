@@ -45,6 +45,7 @@ export async function updateProductAction(
 ): Promise<MutationResult> {
   const staff = await requirePermission("products.edit");
   const canSetCost = staff.permissions.includes("costPrice.view");
+  const canEditStock = staff.permissions.includes("ownerFinance.view");
 
   const productId = cleanId(id);
   if (!productId) {
@@ -59,7 +60,16 @@ export async function updateProductAction(
       errors: checked.errors,
     };
   }
-  return updateProduct(productId, checked.data, canSetCost);
+
+  // Owner না হলে ব্রাউজার যা-ই পাঠাক, স্টক বদলাবে না
+  const data = canEditStock
+    ? checked.data
+    : {
+        ...checked.data,
+        variants: checked.data.variants.map((v) => ({ ...v, stockChange: null })),
+      };
+
+  return updateProduct(productId, data, canSetCost);
 }
 
 export async function setProductActiveAction(

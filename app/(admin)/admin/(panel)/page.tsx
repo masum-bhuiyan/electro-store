@@ -1,6 +1,7 @@
 import Link from "next/link";
 import DashboardRange from "@/components/admin/dashboardRange";
 import SalesBars from "@/components/admin/salesBars";
+import { ADMIN_TEXT } from "@/lib/adminText";
 import { formatPrice } from "@/lib/format";
 import {
   getChartDays,
@@ -15,9 +16,10 @@ import { getDashboardStats } from "@/modules/admin/stats";
 import { requireStaff } from "@/modules/auth/session";
 import { dhakaToday } from "@/modules/expenses/validation";
 import { getSalesReport } from "@/modules/reports/sales-report";
+import { getAdminLang } from "@/modules/settings/adminLang";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "ড্যাশবোর্ড" };
+export const metadata = { title: "Dashboard" };
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -35,6 +37,7 @@ type StatProps = {
   hero?: boolean;
   dot?: boolean;
   alert?: boolean;
+  tip?: string;
 };
 
 function Stat({ label, value, note, href, hero }: StatProps) {
@@ -58,7 +61,7 @@ function Stat({ label, value, note, href, hero }: StatProps) {
   );
 }
 
-function NowRow({ label, value, href, dot, alert }: StatProps) {
+function NowRow({ label, value, href, dot, alert, tip }: StatProps) {
   return (
     <Link
       href={href}
@@ -74,17 +77,14 @@ function NowRow({ label, value, href, dot, alert }: StatProps) {
         {alert && (
           <span
             className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white"
-            title="কিছু পণ্যের স্টক কমে গেছে"
+            title={tip}
           >
             !
           </span>
         )}
         {label}
         {dot && (
-          <span
-            className="relative flex h-3 w-3"
-            title="নতুন অনলাইন অর্ডার, এখনো প্রসেস হয়নি"
-          >
+          <span className="relative flex h-3 w-3" title={tip}>
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
             <span className="relative inline-flex h-3 w-3 rounded-full bg-green-500" />
           </span>
@@ -103,6 +103,8 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
   const staff = await requireStaff();
   const can = (p: (typeof staff.permissions)[number]) =>
     staff.permissions.includes(p);
+
+  const t = ADMIN_TEXT[await getAdminLang(staff.id)].dash;
 
   const sp = await searchParams;
   const range = resolveDashRange({
@@ -134,9 +136,9 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
   const rangeCards: StatProps[] = [];
   if (sales) {
     rangeCards.push({
-      label: "মোট বিক্রয়",
+      label: t.totalSales,
       value: formatPrice(sales.totals.net),
-      note: `দোকান ${sales.totals.posCount}টি বিল · অনলাইন ${sales.totals.onlineCount}টি`,
+      note: t.salesNote(sales.totals.posCount, sales.totals.onlineCount),
       href: `/admin/reports/sales?from=${range.from}&to=${range.to}`,
       hero: true,
     });
@@ -144,31 +146,31 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
   if (mine) {
     rangeCards.push(
       {
-        label: "আমার বিক্রয়",
+        label: t.mySales,
         value: formatPrice(mine.total),
-        note: `${mine.bills}টি বিল`,
+        note: t.bills(mine.bills),
         href: "/admin/sales",
         hero: true,
       },
       {
-        label: "যতজনকে বিক্রি করেছি",
+        label: t.soldTo,
         value: mine.customers,
-        note: "walk-in বাদে",
+        note: t.noWalkIn,
         href: "/admin/sales",
       }
     );
   }
   if (customersN !== null) {
     rangeCards.push({
-      label: "ক্রেতার সংখ্যা",
+      label: t.customerCount,
       value: customersN,
-      note: "আলাদা ক্রেতা, walk-in বাদে",
+      note: t.uniqueCustomers,
       href: "/admin/customers",
     });
   }
   if (expenses !== null) {
     rangeCards.push({
-      label: "খরচ",
+      label: t.expenses,
       value: formatPrice(expenses),
       href: "/admin/expenses",
     });
@@ -177,33 +179,35 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
   const nowRows: StatProps[] = [];
   if (pending) {
     nowRows.push({
-      label: "অপেক্ষমান অর্ডার",
+      label: t.pendingOrders,
       value: pending.online + pending.drafts,
       href:
         pending.online > 0 || !canPos
           ? "/admin/orders?status=PENDING"
           : "/admin/sales?status=DRAFT",
       dot: pending.online > 0,
+      tip: t.newOrderTip,
     });
   }
   if (can("products.view")) {
     nowRows.push({
-      label: "মোট প্রোডাক্ট (চালু)",
+      label: t.activeProducts,
       value: stats.activeProducts,
       href: "/admin/products",
     });
   }
   if (canStock) {
     nowRows.push({
-      label: "কম স্টকের প্রোডাক্ট",
+      label: t.lowStock,
       value: stats.lowStockVariants,
       href: "/admin/stock?low=1",
       alert: stats.lowStockVariants > 0,
+      tip: t.lowStockTip,
     });
   }
   if (can("customers.view")) {
     nowRows.push({
-      label: "মোট ক্রেতা",
+      label: t.totalCustomers,
       value: stats.totalCustomers,
       href: "/admin/customers",
     });
@@ -217,8 +221,14 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold leading-tight">ড্যাশবোর্ড</h1>
-          <p className="text-sm text-gray-500">{range.label}</p>
+          <h1 className="text-2xl font-bold leading-tight">{t.title}</h1>
+          <p className="text-sm text-gray-500">
+            {range.key === "custom"
+              ? range.from === range.to
+                ? range.from
+                : `${range.from} ${t.ranges.to} ${range.to}`
+              : t.ranges[range.key]}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <DashboardRange
@@ -226,13 +236,14 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
             from={range.from}
             to={range.to}
             today={today}
+            text={t.ranges}
           />
           {can("purchase.manage") && (
             <Link
               href="/admin/purchases/new"
               className={`${small} border border-gray-300 bg-white`}
             >
-              + ক্রয়
+              {t.addPurchase}
             </Link>
           )}
           {can("money.manage") && (
@@ -240,7 +251,7 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
               href="/admin/expenses"
               className={`${small} border border-gray-300 bg-white`}
             >
-              + খরচ
+              {t.addExpense}
             </Link>
           )}
           {canPos && (
@@ -248,7 +259,7 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
               href="/admin/pos"
               className="rounded-lg bg-brand-orange px-7 py-3 text-lg font-bold text-brand-teal shadow-md transition hover:brightness-95 active:scale-[0.98]"
             >
-              + নতুন বিক্রয়
+              {t.newSale}
             </Link>
           )}
         </div>
@@ -262,7 +273,7 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
 
       {rangeCards.length === 0 && nowRows.length === 0 && (
         <p className="rounded-xl bg-white p-8 text-center text-gray-500 shadow-sm">
-          আপনার জন্য এখনো কোনো অ্যাক্সেস দেওয়া হয়নি। মালিকের সাথে কথা বলুন।
+          {t.noAccess}
         </p>
       )}
 
@@ -283,12 +294,8 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
               }`}
             >
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-semibold">
-                  প্রতিদিনের মোট বিক্রয়
-                </h2>
-                <p className="text-xs text-gray-500">
-                  অনলাইন + দোকান, ফেরত বাদে · শেষ ১২ দিন
-                </p>
+                <h2 className="text-base font-semibold">{t.dailySales}</h2>
+                <p className="text-xs text-gray-500">{t.dailyNote}</p>
               </div>
               <SalesBars days={chart} />
             </section>
@@ -299,7 +306,7 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
               {nowRows.length > 0 && (
                 <section className="flex flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5">
                   <h2 className="border-b border-gray-100 px-5 py-3 text-base font-semibold text-gray-700">
-                    এখনকার অবস্থা
+                    {t.now}
                   </h2>
                   <div className="flex flex-1 flex-col divide-y divide-gray-100">
                     {nowRows.map((r) => (
@@ -312,7 +319,7 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
               {byStaff && byStaff.length > 0 && (
                 <section className="rounded-xl bg-white shadow-sm ring-1 ring-black/5">
                   <h2 className="border-b border-gray-100 px-5 py-2.5 text-sm font-semibold text-gray-700">
-                    কর্মচারী অনুযায়ী বিক্রয়
+                    {t.byStaff}
                   </h2>
                   <ul className="divide-y divide-gray-100 text-sm">
                     {byStaff.slice(0, 4).map((s) => (
@@ -323,7 +330,7 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
                         <span>
                           {s.name}{" "}
                           <span className="text-xs text-gray-500">
-                            {s.bills}টি
+                            {t.bills(s.bills)}
                           </span>
                         </span>
                         <span className="font-medium">

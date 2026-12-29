@@ -123,6 +123,7 @@ type Props = {
   initial?: AdminProductDetail;
   // false হলে কেনা দামের ঘর দেখানো হয় না
   canViewCost: boolean;
+  canEditStock?: boolean;
 };
 
 export default function ProductForm({
@@ -130,6 +131,7 @@ export default function ProductForm({
   options,
   initial,
   canViewCost,
+  canEditStock = false,
 }: Props) {
   const router = useRouter();
   const keyCounter = useRef(1000);
@@ -173,7 +175,7 @@ export default function ProductForm({
           wholesalePrice1: String(v.wholesalePrice1 ?? ""),
           wholesaleQty2: String(v.wholesaleQty2 ?? ""),
           wholesalePrice2: String(v.wholesalePrice2 ?? ""),
-          stock: "0",
+          stock: String(v.stock),
           currentStock: v.stock,
         }))
       : [emptyVariant("n1")]
@@ -325,6 +327,7 @@ export default function ProductForm({
         wholesaleQty2: v.wholesaleQty2,
         wholesalePrice2: v.wholesalePrice2,
         stock: v.stock,
+        baseStock: v.currentStock,
       })),
     };
 
@@ -616,8 +619,12 @@ export default function ProductForm({
                 </Field>
               )}
 
-              {v.id === null ? (
-                <Field label="শুরুর স্টক" error={errors[`variants.${i}.stock`]}>
+              {v.id === null || canEditStock ? (
+                <Field
+                  label={v.id === null ? "শুরুর স্টক" : "স্টক"}
+                  error={errors[`variants.${i}.stock`]}
+                  hint={v.id === null ? undefined : "এখন মোট যত আছে সেটা লিখুন"}
+                >
                   <input
                     type="text"
                     inputMode="numeric"

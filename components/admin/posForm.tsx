@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAdminText } from "@/components/admin/adminLangProvider";
 import PrintButton from "@/components/admin/printButton";
 import CustomerHistoryButton from "@/components/admin/customerHistory";
 import EditableMemo, { type MemoLine } from "@/components/admin/editableMemo";
@@ -17,13 +18,8 @@ import {
   lookupSaleCustomerAction,
   searchSaleCustomersAction,
 } from "@/app/(admin)/admin/(panel)/sales/actions";
-import {
-  CUSTOMER_TYPES,
-  CUSTOMER_TYPE_LABELS,
-  customerTypeLabel,
-  nameLabel,
-  type CustomerTypeKey,
-} from "@/lib/customer-type";
+import { ADMIN_TEXT } from "@/lib/adminText";
+import { CUSTOMER_TYPES, type CustomerTypeKey } from "@/lib/customer-type";
 import type { SaleCustomerRow, SaleVariantRow } from "@/modules/sales/search";
 import {
   getPackageItemsAction,
@@ -47,7 +43,7 @@ export type PosDraftInit = {
   saleNumber: string;
   customer: SaleCustomerRow | null;
   looseName: string;
-    // ড্রাফট এডিটের সময় আগের ঠিকানা
+  // ড্রাফট এডিটের সময় আগের ঠিকানা
   customerAddress?: string | null;
   customerType: CustomerTypeKey;
   lines: Line[];
@@ -57,12 +53,7 @@ export type PosDraftInit = {
   note: string;
 };
 
-const PAY_OPTIONS = [
-  { value: "CASH", label: "নগদ" },
-  { value: "BKASH", label: "bKash" },
-  { value: "NAGAD", label: "Nagad" },
-  { value: "BANK", label: "ব্যাংক" },
-];
+const PAY_VALUES = ["CASH", "BKASH", "NAGAD", "BANK"] as const;
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -98,6 +89,7 @@ export default function PosForm({
   // পুরোনো মেমো থেকে কপি করা লাইন
   initialLines?: Line[];
 }) {
+  const t = useAdminText().pos;
   const router = useRouter();
   const submitLock = useRef(false);
   const customerCounter = useRef(0);
@@ -111,7 +103,7 @@ export default function PosForm({
   );
   const [custName, setCustName] = useState(draft?.looseName ?? "");
   const [custPhone, setCustPhone] = useState("");
-    const [custAddress, setCustAddress] = useState(draft?.customerAddress ?? "");
+  const [custAddress, setCustAddress] = useState(draft?.customerAddress ?? "");
   const [custType, setCustType] = useState<CustomerTypeKey>(
     draft?.customerType ?? "RETAIL"
   );
@@ -125,7 +117,7 @@ export default function PosForm({
   const [query, setQuery] = useState("");
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [lossIds, setLossIds] = useState<string[]>([]);
-  
+
   // প্যাকেজ
   const pkgCounter = useRef(0);
   const [pkgResults, setPkgResults] = useState<PackageSearchRow[]>([]);
@@ -162,7 +154,7 @@ export default function PosForm({
   }, []);
 
   const phoneDigits = custPhone.replace(/\D/g, "");
-    // ক্রেতা বাছলে তার সেভ করা ঠিকানা ঠিকানার ঘরে বসে যাবে।
+  // ক্রেতা বাছলে তার সেভ করা ঠিকানা ঠিকানার ঘরে বসে যাবে।
   // ড্রাফটে আগে সেভ করা ঠিকানা থাকলে প্রথমবার সেটাই থাকবে
   const addressSeeded = useRef(false);
   useEffect(() => {
@@ -256,7 +248,7 @@ export default function PosForm({
       .filter((c) => words.every((w) => c.search.includes(w)))
       .slice(0, 8);
   }, [query, catalog]);
-  
+
   // সার্চ বক্সে লিখলে প্যাকেজের নামও খোঁজা
   useEffect(() => {
     const myId = ++pkgCounter.current;
@@ -284,11 +276,11 @@ export default function PosForm({
     try {
       items = await getPackageItemsAction(pkg.id);
     } catch {
-      setPkgMsg("সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+      setPkgMsg(t.connError);
       return;
     }
     if (!items) {
-      setPkgMsg("প্যাকেজটা পাওয়া যায়নি।");
+      setPkgMsg(t.pkgNotFound);
       return;
     }
 
@@ -321,9 +313,9 @@ export default function PosForm({
       return next;
     });
 
-    let text = `"${pkg.name}" মেমোতে বসানো হয়েছে।`;
-    if (skipped > 0) text += ` ${skipped}টা পণ্য এখন বন্ধ বা নেই, তাই বাদ গেছে।`;
-    if (short > 0) text += ` ${short}টা পণ্যের স্টক কম, লাল সতর্কতা দেখুন।`;
+    let text = t.pkgInserted(pkg.name);
+    if (skipped > 0) text += ` ${t.pkgSkipped(skipped)}`;
+    if (short > 0) text += ` ${t.pkgShort(short)}`;
     setPkgMsg(text);
     setQuery("");
     scanRef.current?.focus();
@@ -344,14 +336,14 @@ export default function PosForm({
         })),
       });
       if (result.ok) {
-        setPkgSaved({ ok: true, text: `"${pkgName.trim()}" প্যাকেজ সেভ হয়েছে।` });
+        setPkgSaved({ ok: true, text: t.pkgSaved(pkgName.trim()) });
         setPkgName("");
         setPkgOpen(false);
       } else {
         setPkgSaved({ ok: false, text: result.message });
       }
     } catch {
-      setPkgSaved({ ok: false, text: "সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।" });
+      setPkgSaved({ ok: false, text: t.connError });
     } finally {
       setPkgSaving(false);
     }
@@ -359,14 +351,14 @@ export default function PosForm({
 
   function addLine(row: SaleVariantRow) {
     if (row.stock < 1) {
-      setScanMsg(`"${row.name}": স্টক নেই।`);
+      setScanMsg(t.outOfStock(row.name));
       return;
     }
     const existing = lines.find((l) => l.id === row.id);
     if (existing) {
       const next = (Number(existing.quantity) || 0) + 1;
       if (next > row.stock) {
-        setScanMsg(`"${row.name}": স্টকে মাত্র ${row.stock}টি আছে।`);
+        setScanMsg(t.onlyStock(row.name, row.stock));
         return;
       }
       setLines((prev) =>
@@ -400,9 +392,9 @@ export default function PosForm({
     if (pick) {
       addLine(pick);
     } else if (results.length > 1) {
-      setScanMsg("একাধিক পণ্য মিলেছে, তালিকা থেকে বাছুন।");
+      setScanMsg(t.manyMatches);
     } else {
-      setScanMsg("কোনো পণ্য পাওয়া যায়নি।");
+      setScanMsg(t.noResult);
     }
   }
 
@@ -419,7 +411,7 @@ export default function PosForm({
     const next = (Number(l.quantity) || 0) + delta;
     if (next < 1) return;
     if (next > l.stock) {
-      setScanMsg(`"${l.name}": স্টকে মাত্র ${l.stock}টি আছে।`);
+      setScanMsg(t.onlyStock(l.name, l.stock));
       return;
     }
     setScanMsg(null);
@@ -507,7 +499,7 @@ export default function PosForm({
       }
       setFormError(result.message);
     } catch {
-      setFormError("সংযোগে সমস্যা হয়েছে। ইন্টারনেট দেখে আবার চেষ্টা করুন।");
+      setFormError(t.saveError);
     } finally {
       if (!navigated) {
         submitLock.current = false;
@@ -521,26 +513,27 @@ export default function PosForm({
     setFormError(null);
     if (lines.length === 0) return;
     if (due < 0) {
-      setFormError("পরিশোধ মোটের চেয়ে বেশি হয়ে গেছে।");
+      setFormError(t.overpaid);
       return;
     }
     if (due > 0 && !hasCustomer) {
-      setFormError("বাকিতে বিক্রি করতে ক্রেতার মোবাইল নম্বর দিন।");
+      setFormError(t.duePhone);
       return;
     }
     const ok = window.confirm(
-      `সর্বমোট ${taka(total)}, পরিশোধ ${taka(paidNumber)}, বাকি ${taka(due)}। কনফার্ম করবেন?`
+      t.confirmAsk(taka(total), taka(paidNumber), taka(due))
     );
     if (ok) void submitSale(false);
   }
 
   const confirmLabel = saving
-    ? "সংরক্ষণ হচ্ছে..."
+    ? t.saving2
     : draft?.kind === "sale"
-      ? "সংশোধন কনফার্ম করুন"
-      : "অর্ডার কনফার্ম করুন";
+      ? t.confirmCorrection
+      : t.confirmOrder;
 
   if (done) {
+    // ছাপানো মেমো ক্রেতার কাগজ, তাই সবসময় বাংলা
     const memo: MemoData = {
       saleNumber: done.saleNumber,
       revised: draft?.kind === "sale",
@@ -559,7 +552,8 @@ export default function PosForm({
       paid: paidNumber,
       due,
       payMethodLabel:
-        PAY_OPTIONS.find((o) => o.value === payMethod)?.label ?? payMethod,
+        ADMIN_TEXT.bn.pos.pay[payMethod as (typeof PAY_VALUES)[number]] ??
+        payMethod,
       note: note.trim() || null,
     };
 
@@ -572,10 +566,8 @@ export default function PosForm({
         </style>
 
         <div className="rounded-md bg-green-50 p-3 text-sm text-green-700">
-          {draft?.kind === "sale"
-            ? "সংশোধন সংরক্ষণ হয়েছে।"
-            : "বিক্রয় কনফার্ম হয়েছে।"}{" "}
-          মেমো নম্বর:{" "}
+          {draft?.kind === "sale" ? t.correctionSaved : t.saleConfirmed}{" "}
+          {t.memoNo}{" "}
           <span className="font-mono font-bold">{done.saleNumber}</span>
         </div>
 
@@ -586,13 +578,13 @@ export default function PosForm({
             onClick={() => window.location.assign("/admin/pos")}
             className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm hover:bg-gray-50"
           >
-            + নতুন বিক্রয়
+            {t.newSale}
           </button>
           <Link
             href={`/admin/sales/${done.id}`}
             className="text-sm text-blue-600 hover:underline"
           >
-            বিক্রয়ের পেজ দেখুন
+            {t.viewSale}
           </Link>
         </div>
 
@@ -615,34 +607,31 @@ export default function PosForm({
     <div className="mx-auto max-w-3xl space-y-4 pb-24 lg:pb-0">
       {draft && draft.kind === "draft" && (
         <p className="rounded-md bg-yellow-50 p-3 text-sm text-yellow-800">
-          ড্রাফট এডিট করছেন:{" "}
-          <span className="font-mono">{draft.saleNumber}</span>। পণ্য বদলালে স্টক
-          শুধু পার্থক্য অনুযায়ী কমবে বা বাড়বে।
+          {t.editingDraft}{" "}
+          <span className="font-mono">{draft.saleNumber}</span>.{" "}
+          {t.draftStockNote}
         </p>
       )}
       {draft && draft.kind === "sale" && (
         <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-800">
-          কনফার্ম হওয়া বিক্রয় সংশোধন করছেন:{" "}
-          <span className="font-mono">{draft.saleNumber}</span>। মেমো নম্বর একই
-          থাকবে, আর সংশোধনের লগ জমা থাকবে। ক্রেতা বদলানো যাবে না।
+          {t.editingSale}{" "}
+          <span className="font-mono">{draft.saleNumber}</span>. {t.saleNote}
         </p>
       )}
 
       {/* ক্রেতা */}
       <div className={cardClass}>
-        <p className="mb-2 text-sm font-medium text-gray-700">ক্রেতা</p>
+        <p className="mb-2 text-sm font-medium text-gray-700">{t.customer}</p>
 
         {draft?.kind === "sale" ? (
           <div className="rounded-md bg-gray-50 p-3 text-sm">
             <p className="font-medium">
-              {customer?.name ?? (custName.trim() || "Walk-in ক্রেতা")}
+              {customer?.name ?? (custName.trim() || t.walkIn)}
             </p>
             {customer && (
               <p className="text-xs text-gray-600">{customer.phone}</p>
             )}
-            <p className="mt-1 text-xs text-gray-500">
-              সংশোধনে ক্রেতা বদলানো যায় না।
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t.noCustomerChange}</p>
             {customer && (
               <div className="mt-2">
                 <CustomerHistoryButton
@@ -659,7 +648,7 @@ export default function PosForm({
               <p className="font-medium">
                 {customer.name}{" "}
                 <span className="text-xs font-normal text-gray-600">
-                  ({customerTypeLabel(customer.type)})
+                  ({t.types[customer.type as CustomerTypeKey]})
                 </span>
               </p>
               <p className="text-xs text-gray-600">
@@ -678,7 +667,7 @@ export default function PosForm({
                 onClick={() => setCustomer(null)}
                 className="min-h-11 text-sm text-blue-600 hover:underline"
               >
-                বদলান
+                {t.change}
               </button>
             </div>
           </div>
@@ -687,7 +676,7 @@ export default function PosForm({
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-gray-600">
-                  {nameLabel(custType)}
+                  {t.nameLabels[custType]}
                 </span>
                 <input
                   type="text"
@@ -699,7 +688,7 @@ export default function PosForm({
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-gray-600">
-                  মোবাইল নম্বর
+                  {t.mobile}
                 </span>
                 <input
                   type="text"
@@ -713,7 +702,7 @@ export default function PosForm({
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-gray-600">
-                  ধরন
+                  {t.type}
                 </span>
                 <select
                   value={custType}
@@ -722,9 +711,9 @@ export default function PosForm({
                   }
                   className={inputClass}
                 >
-                  {CUSTOMER_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {CUSTOMER_TYPE_LABELS[t]}
+                  {CUSTOMER_TYPES.map((c) => (
+                    <option key={c} value={c}>
+                      {t.types[c]}
                     </option>
                   ))}
                 </select>
@@ -748,7 +737,7 @@ export default function PosForm({
                       <span>
                         {c.name}
                         <span className="ml-2 text-xs text-gray-500">
-                          {customerTypeLabel(c.type)}
+                          {t.types[c.type as CustomerTypeKey]}
                         </span>
                       </span>
                       <span className="text-xs text-gray-500">{c.phone}</span>
@@ -760,23 +749,20 @@ export default function PosForm({
 
             {phoneNotFound ? (
               <p className="text-sm text-green-700">
-                {custName.trim().length >= 2
-                  ? "এই নম্বরে পুরনো ক্রেতা নেই। বিক্রয় সেভ করলে নতুন ক্রেতা হিসেবে জমা হবে।"
-                  : "এই নম্বরে পুরনো ক্রেতা নেই। নতুন ক্রেতা হিসেবে জমা করতে নাম লিখুন।"}
+                {custName.trim().length >= 2 ? t.willCreate : t.needName}
               </p>
             ) : (
-              <p className="text-xs text-gray-500">
-                নাম ও নম্বর ফাঁকা রাখলে walk-in (সরাসরি নগদ ক্রেতা)।
-              </p>
+              <p className="text-xs text-gray-500">{t.walkInHint}</p>
             )}
           </div>
         )}
       </div>
-            {/* ঠিকানা: মেমোতে যাবে */}
+
+      {/* ঠিকানা: মেমোতে যাবে */}
       <div className={cardClass}>
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-gray-700">
-            ঠিকানা (মেমোতে যাবে, ঐচ্ছিক)
+            {t.address}
           </span>
           <textarea
             value={custAddress}
@@ -792,7 +778,7 @@ export default function PosForm({
       <div className={cardClass}>
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-gray-700">
-            পণ্য খুঁজুন বা বারকোড স্ক্যান করুন (নাম, SKU, বারকোড বা ব্র্যান্ড)
+            {t.searchLabel}
           </span>
           <input
             ref={scanRef}
@@ -800,7 +786,7 @@ export default function PosForm({
             autoFocus
             value={query}
             maxLength={60}
-            placeholder="লিখুন অথবা স্ক্যান করুন"
+            placeholder={t.searchPlaceholder}
             onChange={(e) => {
               setQuery(e.target.value);
               setScanMsg(null);
@@ -811,7 +797,7 @@ export default function PosForm({
         </label>
 
         {scanMsg && <p className="mt-2 text-sm text-red-600">{scanMsg}</p>}
-        
+
         {pkgMsg && (
           <p className="mt-2 rounded-md bg-blue-50 p-2 text-sm text-blue-800">
             {pkgMsg}
@@ -829,7 +815,7 @@ export default function PosForm({
                 >
                   <span className="font-medium">📦 {p.name}</span>
                   <span className="shrink-0 text-xs text-gray-600">
-                    {p.itemCount}টি পণ্য
+                    {t.products(p.itemCount)}
                   </span>
                 </button>
               </li>
@@ -847,13 +833,11 @@ export default function PosForm({
                   onClick={() => addLine(r)}
                   className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-blue-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
                 >
-                  <span>
-                    {r.name}
-                  </span>
+                  <span>{r.name}</span>
                   <span className="shrink-0 text-xs text-gray-500">
-                    {r.stock < 1 ? "স্টক নেই" : `স্টক ${r.stock}`} ·{" "}
+                    {r.stock < 1 ? t.noStock : t.stockN(r.stock)} ·{" "}
                     {taka(r.price)}
-                    {lines.some((l) => l.id === r.id) && " · যোগ করা"}
+                    {lines.some((l) => l.id === r.id) && ` · ${t.added}`}
                   </span>
                 </button>
               </li>
@@ -864,15 +848,15 @@ export default function PosForm({
           results.length === 0 &&
           pkgResults.length === 0 &&
           !scanMsg && (
-          <p className="mt-2 text-sm text-gray-500">কোনো পণ্য পাওয়া যায়নি।</p>
-        )}
+            <p className="mt-2 text-sm text-gray-500">{t.noResult}</p>
+          )}
       </div>
 
       {/* মেমো: এখানেই দাম ও পরিমাণ বদলানো যায় */}
       <EditableMemo
         saleNumber={draft?.saleNumber ?? null}
         dateText={today}
-        customerName={customer?.name ?? (custName.trim() || "Walk-in ক্রেতা")}
+        customerName={customer?.name ?? (custName.trim() || t.walkIn)}
         customerPhone={customer?.phone ?? custPhone.trim()}
         lines={lines}
         lossIds={lossIds}
@@ -881,12 +865,12 @@ export default function PosForm({
         onChange={updateLine}
         onRemove={removeLine}
       >
-                {lines.length > 0 && (
+        {lines.length > 0 && (
           <div className="mb-4 rounded-md border border-dashed border-gray-300 p-3">
             {pkgOpen ? (
               <div className="space-y-2">
                 <p className="text-sm font-medium text-gray-700">
-                  প্যাকেজের নাম দিন (যেমন: ৩০ হাজারের প্যাকেজ)
+                  {t.pkgPrompt}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <input
@@ -902,19 +886,17 @@ export default function PosForm({
                     onClick={() => void savePackage()}
                     className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:bg-gray-300"
                   >
-                    {pkgSaving ? "সেভ হচ্ছে..." : "সেভ"}
+                    {pkgSaving ? t.saving : t.save}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPkgOpen(false)}
                     className="rounded-md border border-gray-300 px-4 py-2 text-sm"
                   >
-                    বাতিল
+                    {t.cancel}
                   </button>
                 </div>
-                <p className="text-xs text-gray-500">
-                  এখনকার পণ্য, পরিমাণ ও দাম সেভ হবে। ক্রেতার তথ্য সেভ হবে না।
-                </p>
+                <p className="text-xs text-gray-500">{t.pkgNote}</p>
               </div>
             ) : (
               <button
@@ -925,7 +907,7 @@ export default function PosForm({
                 }}
                 className="text-sm font-medium text-blue-700 hover:underline"
               >
-                📦 প্যাকেজ হিসেবে সেভ করুন
+                {t.savePkg}
               </button>
             )}
             {pkgSaved && (
@@ -942,19 +924,19 @@ export default function PosForm({
         <div className="ml-auto max-w-sm space-y-3">
           <div className="flex items-center justify-between rounded-md bg-admin-navy px-4 py-3 text-white">
             <span className="text-sm">
-              সর্বমোট ({lines.length}টি, পরিমাণ {totalQty})
+              {t.grandTotal(lines.length, totalQty)}
             </span>
             <span className="text-2xl font-bold">{taka(total)}</span>
           </div>
           {discount > 0 && (
             <p className="text-right text-xs text-gray-600">
-              পণ্যের মোট {taka(itemsTotal)} − ছাড় {taka(discount)}{" "}
+              {t.itemsTotal} {taka(itemsTotal)} − {t.discount} {taka(discount)}{" "}
               <button
                 type="button"
                 onClick={() => setExtraDiscount(0)}
                 className="text-blue-600 underline"
               >
-                ছাড় বাতিল
+                {t.cancelDiscount}
               </button>
             </p>
           )}
@@ -962,7 +944,7 @@ export default function PosForm({
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="mb-1 block text-sm font-medium text-gray-700">
-                এখন কত টাকা পেলেন
+                {t.received}
               </span>
               <input
                 type="text"
@@ -977,22 +959,22 @@ export default function PosForm({
                   onClick={() => setPaid(null)}
                   className="mt-1 text-xs text-blue-600 underline"
                 >
-                  পুরো টাকা ধরুন
+                  {t.fullAmount}
                 </button>
               )}
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium text-gray-700">
-                পেমেন্টের মাধ্যম
+                {t.payMethod}
               </span>
               <select
                 value={payMethod}
                 onChange={(e) => setPayMethod(e.target.value)}
                 className={inputClass}
               >
-                {PAY_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
+                {PAY_VALUES.map((v) => (
+                  <option key={v} value={v}>
+                    {t.pay[v]}
                   </option>
                 ))}
               </select>
@@ -1004,13 +986,11 @@ export default function PosForm({
               due === 0 ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
             }`}
           >
-            <span className="text-sm font-medium">বাকি</span>
+            <span className="text-sm font-medium">{t.due}</span>
             <span className="text-xl font-bold">{taka(due)}</span>
           </div>
           {due > 0 && !hasCustomer && (
-            <p className="text-xs text-red-600">
-              বাকিতে বিক্রি করতে ক্রেতার মোবাইল নম্বর দিন।
-            </p>
+            <p className="text-xs text-red-600">{t.duePhone}</p>
           )}
           {due > 0 && paidNumber > 0 && (
             <button
@@ -1018,13 +998,13 @@ export default function PosForm({
               onClick={closeBill}
               className="w-full rounded-md border border-green-600 px-3 py-2 text-sm font-medium text-green-700"
             >
-              বিল পরিশোধিত করুন (বাকি {taka(due)} ছাড়)
+              {t.settle(taka(due))}
             </button>
           )}
 
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-gray-700">
-              নোট (ঐচ্ছিক)
+              {t.note}
             </span>
             <textarea
               value={note}
@@ -1038,7 +1018,7 @@ export default function PosForm({
           {draft?.kind === "sale" && (
             <label className="block">
               <span className="mb-1 block text-sm font-medium text-gray-700">
-                সংশোধনের কারণ (ঐচ্ছিক)
+                {t.reason}
               </span>
               <input
                 type="text"
@@ -1072,11 +1052,9 @@ export default function PosForm({
                 onClick={() => void submitSale(true)}
                 className="w-full rounded-md border border-blue-600 px-4 py-2.5 text-sm font-medium text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
               >
-                {draft ? "ড্রাফট আপডেট করুন" : "ড্রাফট রাখুন"}
+                {draft ? t.updateDraft : t.keepDraft}
               </button>
-              <p className="text-xs text-gray-500">
-                ড্রাফটে স্টক আটকে থাকে। ড্রাফট মুছলে স্টক ফেরত আসে।
-              </p>
+              <p className="text-xs text-gray-500">{t.draftStockNote}</p>
             </>
           )}
         </div>
@@ -1085,7 +1063,7 @@ export default function PosForm({
       {lines.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
           <div>
-            <p className="text-xs text-gray-500">সর্বমোট</p>
+            <p className="text-xs text-gray-500">{t.totalShort}</p>
             <p className="text-xl font-bold leading-tight">{taka(total)}</p>
           </div>
           <button
@@ -1094,7 +1072,7 @@ export default function PosForm({
             disabled={saving}
             className="rounded-lg bg-brand-orange px-6 py-3 text-base font-bold text-brand-teal disabled:bg-gray-300"
           >
-            কনফার্ম করুন
+            {t.confirm}
           </button>
         </div>
       )}

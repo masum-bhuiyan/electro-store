@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { AdminText } from "@/lib/adminText";
 
 export type NavItem = { label: string; href: string };
 export type NavGroup = { title: string; items: NavItem[] };
@@ -16,6 +17,9 @@ function groupHasActive(pathname: string, g: NavGroup): boolean {
   return g.items.some((it) => isActive(pathname, it.href));
 }
 
+// ভাষা বদলালে নাম বদলায়, তাই গ্রুপ চেনা হয় প্রথম লিংক দিয়ে
+const groupId = (g: NavGroup) => g.items[0].href;
+
 const linkBase =
   "block rounded-md px-3 py-2.5 text-base transition-colors duration-200";
 const linkOn = `${linkBase} bg-brand-blue font-medium text-white`;
@@ -23,11 +27,13 @@ const linkOff = `${linkBase} text-[#C9D8E8] hover:bg-white/10 hover:text-white`;
 
 export default function AdminShell({
   groups,
+  text,
   userLabel,
   logoutSlot,
   children,
 }: {
   groups: NavGroup[];
+  text: AdminText["shell"];
   userLabel: string;
   logoutSlot: ReactNode;
   children: ReactNode;
@@ -36,7 +42,7 @@ export default function AdminShell({
   const [drawer, setDrawer] = useState(false);
   const [openMap, setOpenMap] = useState<Record<string, boolean>>(() => {
     const m: Record<string, boolean> = {};
-    for (const g of groups) if (groupHasActive(pathname, g)) m[g.title] = true;
+    for (const g of groups) if (groupHasActive(pathname, g)) m[groupId(g)] = true;
     return m;
   });
 
@@ -45,13 +51,13 @@ export default function AdminShell({
     setOpenMap((prev) => {
       const next = { ...prev };
       for (const g of groups) {
-        if (groupHasActive(pathname, g)) next[g.title] = true;
+        if (groupHasActive(pathname, g)) next[groupId(g)] = true;
       }
       return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
-    // ফোনে টেবিল কার্ড হলে প্রতিটা ঘরের লেবেল টেবিলের মাথা থেকে নেওয়া
+  // ফোনে টেবিল কার্ড হলে প্রতিটা ঘরের লেবেল টেবিলের মাথা থেকে নেওয়া
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const root = mainRef.current;
@@ -69,9 +75,9 @@ export default function AdminShell({
           if (tr.parentElement?.tagName === "THEAD") return;
           Array.from(tr.children).forEach((cell, i) => {
             if (cell.tagName !== "TD") return;
-            const text = heads[i] ?? "";
-            if (cell.getAttribute("data-label") !== text) {
-              cell.setAttribute("data-label", text);
+            const label = heads[i] ?? "";
+            if (cell.getAttribute("data-label") !== label) {
+              cell.setAttribute("data-label", label);
             }
           });
         });
@@ -80,30 +86,31 @@ export default function AdminShell({
 
     labelTables();
     let raf = 0;
-    // লাইভ সার্চে তালিকা বদলালে আবার লেবেল বসে
+    // লাইভ সার্চ বা ভাষা বদলালে আবার লেবেল বসে
     const obs = new MutationObserver(() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(labelTables);
     });
-    obs.observe(root, { childList: true, subtree: true });
+    obs.observe(root, { childList: true, subtree: true, characterData: true });
     return () => {
       obs.disconnect();
       cancelAnimationFrame(raf);
     };
   }, []);
 
-  function toggle(title: string) {
-    setOpenMap((prev) => ({ ...prev, [title]: !prev[title] }));
+  function toggle(id: string) {
+    setOpenMap((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
   const nav = (
     <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
       {groups.map((g) => {
+        const id = groupId(g);
         if (g.items.length === 1) {
           const it = g.items[0];
           return (
             <Link
-              key={g.title || it.href}
+              key={id}
               href={it.href}
               className={isActive(pathname, it.href) ? linkOn : linkOff}
             >
@@ -112,13 +119,13 @@ export default function AdminShell({
           );
         }
 
-        const open = !!openMap[g.title];
+        const open = !!openMap[id];
         const hasActive = groupHasActive(pathname, g);
         return (
-          <div key={g.title}>
+          <div key={id}>
             <button
               type="button"
-              onClick={() => toggle(g.title)}
+              onClick={() => toggle(id)}
               aria-expanded={open}
               className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-base transition-colors duration-200 ${
                 hasActive && !open
@@ -172,7 +179,7 @@ export default function AdminShell({
       <p className="font-heading text-xl font-semibold text-white">
         Bhuiyan Tools
       </p>
-      <p className="text-xs text-[#8FB0D0]">অ্যাডমিন প্যানেল</p>
+      <p className="text-xs text-[#8FB0D0]">{text.panel}</p>
     </div>
   );
 
@@ -187,7 +194,7 @@ export default function AdminShell({
         <div className="fixed inset-0 z-40 lg:hidden">
           <button
             type="button"
-            aria-label="মেনু বন্ধ করুন"
+            aria-label={text.closeMenu}
             onClick={() => setDrawer(false)}
             className="absolute inset-0 bg-black/40"
           />
@@ -203,7 +210,7 @@ export default function AdminShell({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              aria-label="মেনু খুলুন"
+              aria-label={text.openMenu}
               onClick={() => setDrawer(true)}
               className="flex h-10 w-10 items-center justify-center rounded-md border border-gray-300 text-lg lg:hidden"
             >
@@ -213,7 +220,7 @@ export default function AdminShell({
               href="/"
               className="text-sm text-gray-500 hover:text-brand-blue"
             >
-              সাইট দেখুন ↗
+              {text.viewSite}
             </Link>
           </div>
           <div className="flex items-center gap-3 text-sm">
@@ -222,7 +229,7 @@ export default function AdminShell({
           </div>
         </header>
 
-              <main
+        <main
           ref={mainRef}
           className="admin-main mx-auto max-w-6xl px-4 py-5 lg:px-8 lg:py-5"
         >

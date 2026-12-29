@@ -13,6 +13,8 @@ type Props = {
 export default async function EditProductPage({ params }: Props) {
   const staff = await requirePermission("products.edit");
   const canViewCost = staff.permissions.includes("costPrice.view");
+  // ownerFinance.view শুধু Owner-এর থাকে
+  const canEditStock = staff.permissions.includes("ownerFinance.view");
 
   const { id } = await params;
   if (!id || id.length > 50) notFound();
@@ -44,6 +46,7 @@ export default async function EditProductPage({ params }: Props) {
         options={options}
         initial={product}
         canViewCost={canViewCost}
+        canEditStock={canEditStock}
       />
     </div>
   );

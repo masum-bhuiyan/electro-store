@@ -10,8 +10,10 @@ export type VariantInput = WholesaleData & {
   price: number;
   comparePrice: number | null;
   costPrice: number | null;
-  // শুধু নতুন ভ্যারিয়ান্টে কাজে লাগে; বিদ্যমানের স্টক এখানে বদলায় না
+  // নতুন ভ্যারিয়ান্টের শুরুর স্টক
   stock: number;
+  // বিদ্যমান ভ্যারিয়ান্টের স্টক বদলালে: আগে কত ছিল, এখন কত হবে
+  stockChange: { from: number; to: number } | null;
 };
 
 export type ProductInput = {
@@ -245,12 +247,23 @@ export function validateProduct(input: unknown): ProductValidation {
       }
 
       let stock = 0;
+      let stockChange: VariantInput["stockChange"] = null;
       if (id === null) {
         const parsed = parseInteger(r.stock, 100000);
         if (parsed === null) {
           errors[p + "stock"] = "০ থেকে ১,০০,০০০ এর মধ্যে সংখ্যা দিন";
         } else {
           stock = parsed;
+        }
+      } else {
+        const from = parseInteger(r.baseStock, 1000000);
+        if (from !== null && str(r.stock) !== String(from)) {
+          const to = parseInteger(r.stock, 1000000);
+          if (to === null) {
+            errors[p + "stock"] = "০ থেকে ১০,০০,০০০ এর মধ্যে সংখ্যা দিন";
+          } else if (to !== from) {
+            stockChange = { from, to };
+          }
         }
       }
 
@@ -265,6 +278,7 @@ export function validateProduct(input: unknown): ProductValidation {
         ...wholesale.data,
         costPrice,
         stock,
+       stockChange,
       });
     });
   }

@@ -1,5 +1,8 @@
+import { ADMIN_TEXT } from "@/lib/adminText";
 import { formatPrice } from "@/lib/format";
 import type { ChartDay } from "@/modules/admin/dashboard";
+import { requireStaff } from "@/modules/auth/session";
+import { getAdminLang } from "@/modules/settings/adminLang";
 
 function compact(n: number): string {
   if (n >= 100000) return `${Math.round(n / 1000)}k`;
@@ -7,17 +10,17 @@ function compact(n: number): string {
   return String(Math.round(n));
 }
 
-function dayLabel(day: string): string {
-  return Number(day.slice(8)).toLocaleString("bn-BD");
-}
-
-export default function SalesBars({ days }: { days: ChartDay[] }) {
+export default async function SalesBars({ days }: { days: ChartDay[] }) {
+  const staff = await requireStaff();
+  const lang = await getAdminLang(staff.id);
+  const t = ADMIN_TEXT[lang].dash.chart;
+  const locale = lang === "bn" ? "bn-BD" : "en-US";
   const max = Math.max(1, ...days.map((d) => d.total));
   const last = days.length - 1;
 
   return (
     <div>
-            <div className="flex h-72 items-end gap-2 border-b border-gray-200 px-1 pt-6">
+      <div className="flex h-72 items-end gap-2 border-b border-gray-200 px-1 pt-6">
         {days.map((d, i) => {
           const h = d.total > 0 ? Math.max(3, (d.total / max) * 100) : 0;
           const color = i % 2 === 0 ? "bg-brand-orange" : "bg-brand-blue";
@@ -47,20 +50,20 @@ export default function SalesBars({ days }: { days: ChartDay[] }) {
               >
                 <p className="mb-1 font-medium">{d.day}</p>
                 <p className="flex justify-between">
-                  <span>মোট</span>
+                  <span>{t.total}</span>
                   <span>{formatPrice(d.total)}</span>
                 </p>
                 <p className="flex justify-between text-[#B9CCE0]">
-                  <span>দোকান</span>
+                  <span>{t.shop}</span>
                   <span>{formatPrice(d.pos)}</span>
                 </p>
                 <p className="flex justify-between text-[#B9CCE0]">
-                  <span>অনলাইন</span>
+                  <span>{t.online}</span>
                   <span>{formatPrice(d.online)}</span>
                 </p>
                 {d.returns > 0 && (
                   <p className="flex justify-between text-[#B9CCE0]">
-                    <span>ফেরত (বাদ)</span>
+                    <span>{t.returns}</span>
                     <span>− {formatPrice(d.returns)}</span>
                   </p>
                 )}
@@ -72,7 +75,7 @@ export default function SalesBars({ days }: { days: ChartDay[] }) {
       <div className="mt-1 flex gap-2 px-1">
         {days.map((d) => (
           <span key={d.day} className="flex-1 text-center text-[11px] text-gray-500">
-            {dayLabel(d.day)}
+            {Number(d.day.slice(8)).toLocaleString(locale)}
           </span>
         ))}
       </div>
